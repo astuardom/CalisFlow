@@ -1,0 +1,431 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Header } from "./components/layout/Header";
+import { MobileBottomNav } from "./components/layout/MobileBottomNav";
+import { ExerciseDetailModal } from "./components/ui/ExerciseDetailModal";
+import { HydrationReminderBanner } from "./components/ui/HydrationReminderBanner";
+import { PwaStatusBars } from "./components/ui/PwaInstallBar";
+import { SwapExerciseModal } from "./components/ui/SwapExerciseModal";
+import { Toast } from "./components/ui/Toast";
+import { findSwapCandidates } from "./domain/planGenerator";
+import { findProgressionVariant } from "./domain/progressions";
+import type { Exercise } from "./domain/types";
+import { DashboardView } from "./features/dashboard/DashboardView";
+import { HydrationView } from "./features/hydration/HydrationView";
+import { LandingView } from "./features/landing/LandingView";
+import { LibraryView } from "./features/library/LibraryView";
+import { AnalyzingView } from "./features/onboarding/AnalyzingView";
+import { OnboardingWizard } from "./features/onboarding/OnboardingWizard";
+import { OverviewView } from "./features/overview/OverviewView";
+import { ProgressView } from "./features/progress/ProgressView";
+import { WorkoutView } from "./features/workout/WorkoutView";
+import { AppStateProvider, useAppState } from "./hooks/useAppState";
+import { useExerciseCatalog } from "./hooks/useExerciseCatalog";
+import { useHydrationReminders } from "./hooks/useHydrationReminders";
+import { usePwa } from "./hooks/usePwa";
+import { useToast } from "./hooks/useToast";
+import { useWeeklyPlan } from "./hooks/useWeeklyPlan";
+import { updateDocumentThemeColor } from "./services/pwa";
+
+interface SwapTarget {
+  dayIdx: number;
+  slotIdx: number;
+  exercise: Exercise;
+}
+
+function CalisFlowApp() {
+  const app = useAppState();
+  const catalog = useExerciseCatalog();
+  const pwa = usePwa();
+  const toast = useToast();
+  const hydrationReminders = useHydrationReminders(app.hydration, (enabled) =>
+    app.updateHydrationSettings({ notificationsEnabled: enabled })
+  );
+  const { biometrics, filteredPool, weeklyPlan } = useWeeklyPlan(
+    catalog.exercises,
+    app.profile,
+    app.selectedWeek,
+    app.swappedExercises,
+    app.progress.intensityOffset
+  );
+
+  const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+  const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null);
+
+  const previewExercise = useMemo(() => {
+    const pushup = filteredPool.find(
+      (ex) => ex.muscle === "pectorals" && Boolean(ex.gifUrl)
+    );
+    return pushup ?? filteredPool[0] ?? catalog.exercises[0] ?? null;
+  }, [catalog.exercises, filteredPool]);
+
+  const swapCandidates = useMemo(() => {
+    if (!swapTarget) return [];
+    const day = weeklyPlan[swapTarget.dayIdx];
+    const excludedIds = day ? day.exercises.map((item) => item.id) : [swapTarget.exercise.id];
+    return findSwapCandidates(
+      filteredPool,
+      swapTarget.exercise.muscle,
+      excludedIds,
+      app.profile.injuries
+    );
+  }, [app.profile.injuries, filteredPool, swapTarget, weeklyPlan]);
+
+  const handleConfirmSwap = useCallback(
+    (replacement: Exercise) => {
+      if (!swapTarget) return;
+      app.swapExerciseAtSlot(app.selectedWeek, swapTarget.dayIdx, swapTarget.slotIdx, replacement.id);
+      setSwapTarget(null);
+      toast.showToast(`Ejercicio cambiado por ${replacement.name}`);
+    },
+    [app, swapTarget, toast]
+  );
+
+  const handleAdjustDifficulty = useCallback(
+    (dayIdx: number, slotIdx: number, exercise: Exercise, direction: "easier" | "harder") => {
+      const day = weeklyPlan[dayIdx];
+      const excludedIds = day ? day.exercises.map((item) => item.id) : [exercise.id];
+      const variant = findProgressionVariant(
+        exercise,
+        direction,
+        filteredPool,
+        excludedIds,
+        app.profile.injuries
+      );
+      if (!variant) {
+        toast.showToast(
+          direction === "easier"
+            ? "Ya estás en una variante accesible para este músculo con tu equipo."
+            : "No hay una variante más exigente disponible con tu equipo actual."
+        );
+        return;
+      }
+      app.swapExerciseAtSlot(app.selectedWeek, dayIdx, slotIdx, variant.id);
+      toast.showToast(
+        `${direction === "easier" ? "Versión más fácil" : "Progresión más exigente"}: ${variant.name}`
+      );
+    },
+    [app, filteredPool, toast, weeklyPlan]
+  );
+
+  const handleStartWorkout = useCallback(
+    (dayIdx: number) => {
+      const targetDay = weeklyPlan[dayIdx];
+      if (!targetDay || targetDay.exercises.length === 0) {
+        toast.showToast("Aún no hay ejercicios listos para iniciar la sesión.");
+        return;
+      }
+      app.startWorkoutForDay(dayIdx);
+    },
+    [app, toast, weeklyPlan]
+  );
+
+  const handleCompleteAnalyzing = useCallback(() => {
+    app.setView("overview");
+  }, [app]);
+
+  const isWorkoutMode = app.view === "workout";
+
+  useEffect(() => {
+    updateDocumentThemeColor(isWorkoutMode ? "#0F1115" : "#F4F3EE");
+  }, [isWorkoutMode]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedView = params.get("view");
+    if (
+      app.onboardingCompleted &&
+      (requestedView === "overview" ||
+        requestedView === "library" ||
+        requestedView === "dashboard" ||
+        requestedView === "progress" ||
+        requestedView === "hydration")
+    ) {
+      app.setView(requestedView);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleInstallPwa = useCallback(async () => {
+    const outcome = await pwa.promptInstall();
+    if (outcome === "accepted") {
+      toast.showToast("CalisFlow se instaló en tu dispositivo");
+    }
+  }, [pwa, toast]);
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <Header
+        view={app.view}
+        onboardingStep={app.onboardingStep}
+        onboardingCompleted={app.onboardingCompleted}
+        canPromptInstall={pwa.canPromptInstall}
+        onInstallApp={() => {
+          void handleInstallPwa();
+        }}
+        onGoHome={app.goHome}
+        onSelectView={app.setView}
+        onStartOnboarding={() => app.startOnboarding(1)}
+      />
+
+      <PwaStatusBars
+        isOffline={pwa.isOffline}
+        updateAvailable={pwa.updateAvailable}
+        canPromptInstall={pwa.canPromptInstall}
+        installDismissed={pwa.installDismissed}
+        showIosGuide={pwa.showIosGuide}
+        isWorkoutMode={isWorkoutMode}
+        onInstall={() => {
+          void handleInstallPwa();
+        }}
+        onDismissInstall={pwa.dismissInstallBanner}
+        onCloseIosGuide={pwa.closeIosGuide}
+        onApplyUpdate={pwa.applyUpdate}
+      />
+
+      <HydrationReminderBanner
+        slot={hydrationReminders.activeReminderSlot}
+        remainingMl={hydrationReminders.summary.remainingMl}
+        visible={
+          app.onboardingCompleted &&
+          !isWorkoutMode &&
+          app.view !== "onboarding" &&
+          app.view !== "analyzing"
+        }
+        onMarkTaken={(slot) => {
+          app.toggleHydrationSlot(slot.id);
+          toast.showToast(`¡Bien! Registrados ${slot.amountMl} cc de agua.`);
+        }}
+        onSnooze={() => {
+          hydrationReminders.snoozeActiveReminder(15);
+          toast.showToast("Recordatorio pospuesto 15 minutos.");
+        }}
+        onDismiss={hydrationReminders.clearActiveReminder}
+      />
+
+      {isWorkoutMode ? (
+        <main className="flex-1">
+          <WorkoutView
+            day={weeklyPlan[app.activeWorkoutDayIdx]}
+            selectedWeek={app.selectedWeek}
+            initialAutoFlow={app.profile.autoFlow}
+            initialVoiceEnabled={app.profile.voiceEnabled}
+            includeWarmup={app.profile.includeWarmup}
+            includeCooldown={app.profile.includeCooldown}
+            injuries={app.profile.injuries}
+            onAutoFlowChange={(next) => app.updateProfileField("autoFlow", next)}
+            onVoiceEnabledChange={(next) => app.updateProfileField("voiceEnabled", next)}
+            onExit={() => app.setView("dashboard")}
+            onCompleteSession={app.completeWorkoutSession}
+            onSubmitRpe={app.submitSessionRpe}
+          />
+        </main>
+      ) : (
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          {app.view === "landing" && (
+            <LandingView
+              previewExercise={previewExercise}
+              totalHomeExercises={filteredPool.length}
+              onStartOnboarding={() => app.startOnboarding(1)}
+            />
+          )}
+
+          {app.view === "onboarding" && (
+            <OnboardingWizard
+              step={app.onboardingStep}
+              profile={app.profile}
+              onStepChange={app.setOnboardingStep}
+              onExit={app.goHome}
+              onComplete={app.completeOnboarding}
+              onUpdateField={app.updateProfileField}
+              onToggleInjury={app.toggleInjury}
+              onToggleEquipment={app.toggleEquipment}
+            />
+          )}
+
+          {app.view === "analyzing" && (
+            <AnalyzingView
+              biometrics={biometrics}
+              dailyWaterMl={app.hydration.settings.dailyGoalMl}
+              servingMl={app.hydration.settings.servingMl}
+              filteredCount={filteredPool.length}
+              catalogStatus={catalog.status}
+              onDone={handleCompleteAnalyzing}
+            />
+          )}
+
+          {app.view === "overview" && (
+            <OverviewView
+              profile={app.profile}
+              biometrics={biometrics}
+              progress={app.progress}
+              hydrationSummary={hydrationReminders.summary}
+              weeklyPlan={weeklyPlan}
+              selectedWeek={app.selectedWeek}
+              selectedDayIndex={app.selectedDayIndex}
+              onSelectDayAndOpenPlan={(dayIdx) => {
+                app.selectDay(dayIdx);
+                app.setView("dashboard");
+              }}
+              onStartWorkout={handleStartWorkout}
+              onMarkNextWater={() => {
+                const marked = app.markNextHydrationDone();
+                toast.showToast(
+                  marked
+                    ? `Registrados ${marked.amountMl} cc de agua (${marked.timeLabel}).`
+                    : `Registrados +${app.hydration.settings.servingMl} cc extra de agua.`
+                );
+              }}
+              onNavigate={app.setView}
+              onOpenProfile={(step) => app.startOnboarding(step ?? 1)}
+              onNotify={toast.showToast}
+            />
+          )}
+
+          {app.view === "dashboard" && (
+            <DashboardView
+              profile={app.profile}
+              biometrics={biometrics}
+              progress={app.progress}
+              hydrationSummary={hydrationReminders.summary}
+              hydrationNotificationsEnabled={app.hydration.settings.notificationsEnabled}
+              weeklyPlan={weeklyPlan}
+              selectedWeek={app.selectedWeek}
+              selectedDayIndex={app.selectedDayIndex}
+              catalogStatus={catalog.status}
+              catalogSource={catalog.source}
+              onSelectWeek={app.selectWeek}
+              onSelectDay={app.selectDay}
+              onStartWorkout={handleStartWorkout}
+              onOpenExerciseDetail={setDetailExercise}
+              onRequestSwap={(dayIdx, slotIdx, exercise) =>
+                setSwapTarget({ dayIdx, slotIdx, exercise })
+              }
+              onAdjustExerciseDifficulty={handleAdjustDifficulty}
+              onEditProfileStep={(step) => app.startOnboarding(step)}
+              onChangeTrainingStyle={(style) => {
+                app.updateProfileField("trainingStyle", style);
+                const labels = {
+                  hybrid: "Híbrido (principal en escalera)",
+                  ladder: "Escalera (Ladder)",
+                  classic: "Clásico (series fijas)",
+                };
+                toast.showToast(`Modo cambiado a: ${labels[style]}`);
+              }}
+              onToggleAutoFlow={() => {
+                const next = !app.profile.autoFlow;
+                app.updateProfileField("autoFlow", next);
+                toast.showToast(next ? "Modo manos libres activado" : "Modo manual activado");
+              }}
+              onToggleVoice={() => {
+                const next = !app.profile.voiceEnabled;
+                app.updateProfileField("voiceEnabled", next);
+                toast.showToast(next ? "Guía por voz activada" : "Guía por voz desactivada");
+              }}
+              onToggleWarmup={() => {
+                const next = !app.profile.includeWarmup;
+                app.updateProfileField("includeWarmup", next);
+                toast.showToast(
+                  next ? "Calentamiento articular incluido (3 min)" : "Calentamiento desactivado"
+                );
+              }}
+              onToggleCooldown={() => {
+                const next = !app.profile.includeCooldown;
+                app.updateProfileField("includeCooldown", next);
+                toast.showToast(
+                  next ? "Vuelta a la calma incluida (2 min)" : "Estiramiento final desactivado"
+                );
+              }}
+              onResetIntensity={() => {
+                app.resetIntensityOffset();
+                toast.showToast("Calibración RPE restablecida a 0.");
+              }}
+              onMarkNextWater={() => {
+                const marked = app.markNextHydrationDone();
+                toast.showToast(
+                  marked
+                    ? `Registrados ${marked.amountMl} cc de agua (${marked.timeLabel}).`
+                    : `Registrados +${app.hydration.settings.servingMl} cc extra de agua.`
+                );
+              }}
+              onOpenHydration={() => app.setView("hydration")}
+              onReloadCatalog={() => {
+                void catalog.reloadCatalog();
+              }}
+            />
+          )}
+
+          {app.view === "hydration" && (
+            <HydrationView
+              profile={app.profile}
+              settings={app.hydration.settings}
+              summary={hydrationReminders.summary}
+              permission={hydrationReminders.permission}
+              onUpdateSettings={app.updateHydrationSettings}
+              onToggleSlot={(slotId) => {
+                app.toggleHydrationSlot(slotId);
+              }}
+              onMarkNextDone={() => {
+                const marked = app.markNextHydrationDone();
+                toast.showToast(
+                  marked
+                    ? `¡Genial! Toma de ${marked.amountMl} cc completada.`
+                    : `Registrados +${app.hydration.settings.servingMl} cc extra.`
+                );
+              }}
+              onAddExtraWater={app.addExtraWater}
+              onEnableNotifications={hydrationReminders.enableNotifications}
+              onSendTestNotification={hydrationReminders.sendTestNotification}
+              onNotify={toast.showToast}
+            />
+          )}
+
+          {app.view === "library" && (
+            <LibraryView pool={filteredPool} onSelectExercise={setDetailExercise} />
+          )}
+
+          {app.view === "progress" && (
+            <ProgressView
+              profile={app.profile}
+              progress={app.progress}
+              persistedState={app.persistedState}
+              onRecordWeight={app.recordWeight}
+              onImportBackup={app.importStateBackup}
+              onNotify={toast.showToast}
+            />
+          )}
+        </main>
+      )}
+
+      <MobileBottomNav
+        view={app.view}
+        onboardingCompleted={app.onboardingCompleted}
+        onSelectView={app.setView}
+        onStartWorkout={() => handleStartWorkout(app.selectedDayIndex)}
+      />
+
+      <ExerciseDetailModal
+        exercise={detailExercise}
+        equipment={app.profile.equipment}
+        injuries={app.profile.injuries}
+        onClose={() => setDetailExercise(null)}
+      />
+
+      <SwapExerciseModal
+        currentExercise={swapTarget?.exercise ?? null}
+        candidates={swapCandidates}
+        onSelect={handleConfirmSwap}
+        onClose={() => setSwapTarget(null)}
+      />
+
+      <Toast message={toast.message} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppStateProvider>
+      <CalisFlowApp />
+    </AppStateProvider>
+  );
+}

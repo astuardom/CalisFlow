@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalisFlow — Tu Plan Personalizado de Calistenia en Casa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <!-- Barra superior -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.goHome()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+          C
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight text-slate-900">Calis<span class="text-brand-600">Flow</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+            100% Casa • GIFs Reales
+          </span>
+        </div>
+      </div>
+
+      <div id="header-actions" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal -->
+  <main id="app-root" class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8"></main>
+
+  <!-- Modal de detalle / alertas -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeModal()">
+    <div id="modal-content" class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 fade-in"></div>
+  </div>
+
+  <!-- Toast de mensajes -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-2xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const API_BASE = "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0";
+    const RAW_BASE = "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main";
+    const STORAGE_KEY = "calisflow_profile_v3";
+
+    const MUSCLE_LABELS = {
+      pectorals: "Pectorales",
+      triceps: "Tríceps",
+      biceps: "Bíceps",
+      delts: "Hombros",
+      lats: "Dorsales (Espalda)",
+      "upper-back": "Espalda Alta",
+      traps: "Trapecios",
+      abs: "Abdomen / Core",
+      quads: "Cuádriceps",
+      hamstrings: "Isquiotibiales",
+      glutes: "Glúteos",
+      calves: "Pantorrillas",
+      adductors: "Aductores",
+      abductors: "Abductores",
+      forearms: "Antebrazos",
+      cardio: "Cardio / Resistencia",
+      spine: "Zona Lumbar",
+      "serratus-anterior": "Serrato",
+      "levator-scapulae": "Cuello / Escápula"
+    };
+
+    const BANNED_KEYWORDS = [
+      "machine", "máquina", "maquina", "cable", "polea", "barbell", "barra olímpica",
+      "dumbbell", "mancuerna", "kettlebell", "pesa rusa", "smith", "lever", "palanca",
+      "prensa", "leg press", "lat pulldown", "jalón", "jalon", "pec deck", "hack squat",
+      "ball", "pelota", "balón", "balon", "fitball", "swiss", "bosu", "stability",
+      "medicine", "roller", "rodillo", "ab wheel", "rueda", "trx", "ring", "anilla",
+      "treadmill", "cinta", "elliptical", "elíptica", "ergometer", "remo ergómetro",
+      "sled", "trineo", "landmine", "ez-bar", "barra z", "trap bar",
+      "hyperextension", "hiperextensión", "hiperextension", "45°", "45 degree", "roman chair",
+      "silla romana", "captains chair", "silla del capitán", "declined bench", "banco declinado",
+      "preacher", "scott", "gpp", "glute ham", "ghd"
+    ];
+
+    const state = {
+      view: "landing", // landing | onboarding | analyzing | dashboard | workout | library
+      step: 1,
+      totalSteps: 6,
+      allExercises: [],
+      apiStatus: "loading",
+      selectedWeek: 1,
+      selectedDayIndex: 0,
+      swappedExercises: {},
+      libraryFilterMuscle: "all",
+      librarySearch: "",
+      workout: {
+        dayIdx: 0,
+        exerciseIdx: 0,
+        currentSet: 1,
+        isResting: false,
+        restRemaining: 0,
+        timerId: null,
+        soundEnabled: true
+      },
+      profile: {
+        goal: "toning",
+        level: "beginner",
+        gender: "male",
+        age: 28,
+        height: 175,
+        weight: 76,
+        targetWeight: 72,
+        activity: "sedentary",
+        sleep: "6_7",
+        smoking: "no",
+        alcohol: "occasional",
+        injuries: ["none"],
+        daysPerWeek: 4,
+        sessionMinutes: 25,
+        equipment: ["floor"]
+      },
+      progress: {
+        completedSessions: [],
+        streak: 0
+      }
+    };
+
+    // Evalúa precauciones según molestias o lesiones del usuario
+    function getInjuryWarning(ex, injuries) {
+      if (!Array.isArray(injuries) || injuries.includes("none")) return null;
+      const slug = (ex.slug || "").toLowerCase();
+      const name = (ex.name || "").toLowerCase();
+
+      if (injuries.includes("wrists") && (slug.includes("push-up") || slug.includes("plank") || name.includes("flexion") || name.includes("plancha"))) {
+        return "Cuidado muñecas: realiza el ejercicio apoyando los puños cerrados o sobre una superficie elevada.";
+      }
+      if (injuries.includes("shoulders") && (ex.muscle === "delts" || slug.includes("dip") || slug.includes("pike") || name.includes("fondo") || name.includes("hombro"))) {
+        return "Cuidado hombros: reduce el rango de bajada y mantén los codos pegados al torso.";
+      }
+      if (injuries.includes("lower_back") && (ex.muscle === "abs" || ex.muscle === "spine" || slug.includes("crunch") || slug.includes("leg-raise"))) {
+        return "Cuidado lumbar: mantén la zona lumbar pegada al suelo y evita arquear la espalda.";
+      }
+      if (injuries.includes("knees") && (ex.bodyPart === "legs" || slug.includes("squat") || slug.includes("lunge") || slug.includes("jump"))) {
+        return "Cuidado rodillas: evita saltos de impacto y controla la bajada.";
+      }
+      return null;
+    }
+
+    // Consejos prácticos y alternativa casera garantizada si no tienes aparato
+    function getHomePropTip(ex, userEquip) {
+      const equipList = Array.isArray(userEquip) ? userEquip : ["floor"];
+      const slug = (ex.slug || "").toLowerCase();
+      const name = (ex.name || "").toLowerCase();
+
+      if (slug.includes("45") || slug.includes("hyperextension") || slug.includes("side-bend") || name.includes("inclinación lateral") || name.includes("hiperextensión")) {
+        return "🏠 Sin banco en casa: hazlo tumbado de lado en el suelo (plancha lateral o elevaciones de tronco en colchoneta).";
+      }
+      if (equipList.includes("chair") && (
+        slug.includes("bench") || slug.includes("dip") || slug.includes("step") ||
+        slug.includes("incline") || slug.includes("decline") || slug.includes("bulgarian") ||
+        name.includes("banco") || name.includes("fondo") || name.includes("inclinad") ||
+        name.includes("declinad") || name.includes("búlgara") || name.includes("escalón")
+      )) {
+        return "🪑 Alternativa en casa: usa una silla firme pegada a la pared o el borde de tu sofá.";
+      }
+      if (equipList.includes("wall") && (
+        slug.includes("wall") || slug.includes("handstand") || slug.includes("calf") ||
+        name.includes("pared") || name.includes("gemelo") || name.includes("isométric")
+      )) {
+        return "🧱 Alternativa en casa: apóyate contra una pared despejada o marco de puerta para estabilidad.";
+      }
+      if (equipList.includes("towel_backpack") && (
+        ex.bodyPart === "back" || ex.bodyPart === "legs" || ex.muscle === "biceps" ||
+        slug.includes("row") || slug.includes("squat") || slug.includes("curl") ||
+        name.includes("remo") || name.includes("sentadilla") || name.includes("desliz")
+      )) {
+        return "🎒 Alternativa en casa: usa una toalla en el piso para deslizar o una mochila con libros como peso.";
+      }
+      if (equipList.includes("table") && (
+        ex.bodyPart === "back" || slug.includes("inverted-row") || slug.includes("australian") ||
+        name.includes("remo") || name.includes("australian")
+      )) {
+        return "🪵 Alternativa en casa: sujétate del borde de una mesa sólida y estable (o haz superman en el suelo).";
+      }
+
+      // Alternativa casera por defecto según el grupo muscular si el GIF muestra algún soporte
+      const muscleAlternatives = {
+        abs: "🏠 Sin aparato: puedes realizar este movimiento directamente sobre una toalla o alfombra en el suelo.",
+        spine: "🏠 Sin banco lumbar: haz elevaciones 'Superman' boca abajo en el suelo controlando la subida.",
+        pectorals: "🏠 Sin banco: apoya las manos en el suelo o sobre el asiento de una silla firme.",
+        triceps: "🏠 Sin barras: apoya las palmas en el borde de una silla estable o haz flexiones cerradas en el suelo.",
+        lats: "🏠 Sin barra: haz deslizamientos boca abajo con una toalla en el piso o remo bajo una mesa firme.",
+        "upper-back": "🏠 Sin barra: haz retracciones escapulares tumbado boca abajo en el suelo (ángeles de nieve).",
+        quads: "🏠 En casa: realiza sentadillas libres o apóyate con la espalda contra la pared.",
+        hamstrings: "🏠 En casa: haz puente de glúteos en el suelo deslizando los talones con una toalla.",
+        glutes: "🏠 En casa: elevaciones de cadera en el suelo o patada de glúteo en cuatro apoyos.",
+        calves: "🏠 En casa: elevaciones de talones de pie apoyando las manos en la pared o en un escalón."
+      };
+      return muscleAlternatives[ex.muscle] || "🏠 Alternativa en casa: ejecútalo libremente sobre el suelo controlando el ritmo.";
+    }
+
+    // Filtra ejercicios según las cosas de casa seleccionadas
+    function isStrictCalisthenicsNoMachine(ex, allowBands) {
+      if (!ex || !ex.gifUrl) return false;
+      const eq = (ex.equipment || "").toLowerCase();
+      const allowedEquip = allowBands ? ["bodyweight", "band"] : ["bodyweight"];
+      if (!allowedEquip.includes(eq)) return false;
+
+      const text = `${ex.name || ""} ${ex.slug || ""} ${(ex.instructions || []).join(" ")}`.toLowerCase();
+      return !BANNED_KEYWORDS.some(kw => text.includes(kw));
+    }
+
+    function filterByUserEquipment(exercises, userEquip) {
+      const equipList = Array.isArray(userEquip) && userEquip.length ? userEquip : ["floor"];
+      const hasPullupBar = equipList.includes("pullup_bar");
+      const hasDipBars = equipList.includes("dip_bars");
+      const hasBands = equipList.includes("bands");
+      const hasChair = equipList.includes("chair");
+      const hasTable = equipList.includes("table");
+
+      return (exercises || []).filter(ex => {
+        if (!isStrictCalisthenicsNoMachine(ex, hasBands)) return false;
+        const n = (ex.name || "").toLowerCase();
+        const slug = (ex.slug || "").toLowerCase();
+        const combined = `${n} ${slug}`;
+
+        if (!hasBands && (ex.equipment === "band" || combined.includes("banda") || combined.includes("band"))) {
+          return false;
+        }
+
+        const needsElevatedSupport =
+          slug.includes("bench-dip") || slug.includes("bulgarian") || slug.includes("step-up") ||
+          slug.includes("box-jump") || n.includes("búlgara") || n.includes("en banco") ||
+          n.includes("escalón") || n.includes("elevad");
+        if (needsElevatedSupport && !hasChair && !hasDipBars) return false;
+
+        const isInvertedRow = slug.includes("inverted-row") || slug.includes("australian") || n.includes("remo invertido");
+        if (isInvertedRow && !hasPullupBar && !hasTable) return false;
+
+        if (!hasPullupBar && !isInvertedRow && (
+          slug.includes("pull-up") || slug.includes("chin-up") || slug.includes("hanging") ||
+          slug.includes("bar-") || slug.includes("-bar") || n.includes("dominada") ||
+          n.includes("colgado") || n.includes("colgada") || n.includes("barra") || n.includes("suspensión")
+        )) {
+          return false;
+        }
+
+        if (!hasDipBars && !hasChair && (
+          slug.includes("parallel") || slug.includes("dip-station") ||
+          n.includes("paralelas") || n.includes("estación de fondos")
+        )) {
+          return false;
+        }
+
+        if (state.profile.level === "beginner" && (
+          slug.includes("planche") || slug.includes("muscle-up") ||
+          slug.includes("one-arm") || slug.includes("handstand-push")
+        )) {
+          return false;
+        }
+
+        return true;
+      });
+    }
+
+    function calculateBiometrics(p) {
+      const hMeters = (Number(p.height) || 170) / 100;
+      const w = Number(p.weight) || 70;
+      const age = Number(p.age) || 28;
+      const bmi = +(w / (hMeters * hMeters)).toFixed(1);
+
+      let bmr = 10 * w + 6.25 * (Number(p.height) || 170) - 5 * age + (p.gender === "male" ? 5 : -161);
+      const actMult = { sedentary: 1.2, light: 1.375, active: 1.55, physical: 1.725 }[p.activity] || 1.2;
+      let tdee = Math.round(bmr * actMult);
+      if (p.goal === "weight_loss") tdee -= 350;
+      if (p.goal === "muscle") tdee += 250;
+
+      let recovery = 88;
+      if (p.sleep === "under_6") recovery -= 18;
+      else if (p.sleep === "6_7") recovery -= 6;
+      if (p.smoking === "daily") recovery -= 14;
+      else if (p.smoking === "occasional") recovery -= 6;
+      if (p.alcohol === "frequent") recovery -= 12;
+      else if (p.alcohol === "occasional") recovery -= 4;
+      recovery = Math.max(42, Math.min(98, recovery));
+
+      const recommendedRest = recovery < 65 ? 50 : recovery < 80 ? 40 : 30;
+      return { bmi, calories: Math.max(1300, tdee), recovery, recommendedRest };
+    }
+
+    function extractExercisesList(data) {
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.exercises)) return data.exercises;
+      return [];
+    }
+
+    async function loadExerciseCatalog() {
+      state.apiStatus = "loading";
+      render();
+      try {
+        const [bwRes, bandRes] = await Promise.all([
+          fetch(`${API_BASE}/api/es/equipment/bodyweight.json`).then(r => r.json()),
+          fetch(`${API_BASE}/api/es/equipment/band.json`).then(r => r.json()).catch(() => ({ exercises: [] }))
+        ]);
+        const merged = [...extractExercisesList(bwRes), ...extractExercisesList(bandRes)];
+        const uniqueMap = new Map();
+        merged.forEach(item => {
+          if (item && item.id && item.gifUrl) uniqueMap.set(item.id, item);
+        });
+        state.allExercises = Array.from(uniqueMap.values());
+        state.apiStatus = state.allExercises.length ? "ready" : "error";
+      } catch (err) {
+        console.error("Error cargando ejercicios:", err);
+        state.apiStatus = "error";
+      }
+      render();
+    }
+
+    window.handleGifError = function (imgEl, fileRelPath, muscle) {
+      if (!imgEl.dataset.retriedRaw && fileRelPath) {
+        imgEl.dataset.retriedRaw = "1";
+        imgEl.src = `${RAW_BASE}/${fileRelPath}`;
+        return;
+      }
+      const fallback = state.allExercises.find(e => e.muscle === muscle && e.gifUrl && e.gifUrl !== imgEl.src)
+        || state.allExercises.find(e => e.gifUrl && e.gifUrl !== imgEl.src);
+      if (fallback && !imgEl.dataset.retriedAlt) {
+        imgEl.dataset.retriedAlt = "1";
+        imgEl.src = fallback.gifUrl;
+      }
+    };
+
+    function getWeeklyPlan() {
+      const p = state.profile;
+      const bio = calculateBiometrics(p);
+      const pool = filterByUserEquipment(state.allExercises, p.equipment);
+      const daysCount = Number(p.daysPerWeek) || 4;
+      const weekBoost = state.selectedWeek - 1;
+
+      const dayTemplates = [
+        { title: "Empuje Superior y Core", focus: "Pecho, Hombros, Tríceps y Abdomen", muscles: ["pectorals", "delts", "triceps", "abs"] },
+        { title: "Piernas y Glúteos en Casa", focus: "Cuádriceps, Isquios, Glúteos y Gemelos", muscles: ["quads", "glutes", "hamstrings", "calves"] },
+        { title: "Espalda, Postura y Brazos", focus: "Dorsales, Espalda Alta, Bíceps y Core", muscles: ["lats", "upper-back", "biceps", "abs"] },
+        { title: "Full Body Metabólico", focus: "Cuerpo Completo y Resistencia Cardiovascular", muscles: ["cardio", "quads", "pectorals", "abs"] },
+        { title: "Core de Acero y Movilidad", focus: "Abdomen Profundo, Lumbar y Estabilidad", muscles: ["abs", "spine", "glutes", "delts"] },
+        { title: "Potencia y Control Corporal", focus: "Tren Superior, Piernas y Equilibrio", muscles: ["pectorals", "quads", "triceps", "cardio"] }
+      ];
+
+      const baseSets = p.level === "beginner" ? 3 : p.level === "intermediate" ? 4 : 5;
+      const baseReps = `${(p.level === "beginner" ? 10 : 14) + weekBoost * 2} reps`;
+
+      return Array.from({ length: daysCount }, (_, dayIdx) => {
+        const tpl = dayTemplates[dayIdx % dayTemplates.length];
+        const rawExercises = [];
+        const usedIds = new Set();
+
+        tpl.muscles.forEach((m, slotIdx) => {
+          const matches = pool.filter(e => e.muscle === m && !usedIds.has(e.id));
+          const chosen = matches[(dayIdx + state.selectedWeek + slotIdx) % (matches.length || 1)]
+            || pool.find(e => !usedIds.has(e.id));
+          if (chosen) {
+            usedIds.add(chosen.id);
+            rawExercises.push(chosen);
+          }
+        });
+
+        const exercises = rawExercises.map((ex, i) => {
+          const swapKey = `${state.selectedWeek}-${dayIdx}-${i}`;
+          const swappedId = state.swappedExercises[swapKey];
+          const finalEx = (swappedId && pool.find(item => item.id === swappedId)) || ex;
+
+          const isTimeBased = finalEx.category === "cardio" || (finalEx.slug || "").includes("plank") || (finalEx.slug || "").includes("hold");
+          const finalReps = isTimeBased ? `${30 + weekBoost * 5} seg` : baseReps;
+          return {
+            ...finalEx,
+            sets: i === 0 && p.level !== "beginner" ? baseSets + 1 : baseSets,
+            reps: finalReps,
+            restSeconds: bio.recommendedRest,
+            injuryWarning: getInjuryWarning(finalEx, p.injuries),
+            homePropTip: getHomePropTip(finalEx, p.equipment)
+          };
+        });
+
+        return {
+          dayNumber: dayIdx + 1,
+          title: tpl.title,
+          focus: tpl.focus,
+          duration: p.sessionMinutes,
+          exercises
+        };
+      });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("opacity-0");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("opacity-0"), 2600);
+    }
+
+    function playBeep() {
+      if (!state.workout.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 180);
+      } catch (e) {}
+    }
+
+    const app = {
+      goHome() {
+        this.stopTimer();
+        state.view = state.progress.completedSessions.length || localStorage.getItem(STORAGE_KEY) ? "dashboard" : "landing";
+        render();
+      },
+      startOnboarding() {
+        state.step = 1;
+        state.view = "onboarding";
+        render();
+      },
+      setView(v) {
+        this.stopTimer();
+        state.view = v;
+        render();
+      },
+      updateProfile(key, val) {
+        state.profile[key] = val;
+        saveState();
+        render();
+      },
+      toggleMulti(key, val) {
+        let arr = Array.isArray(state.profile[key]) ? [...state.profile[key]] : [];
+        if (val === "none") {
+          arr = ["none"];
+        } else {
+          arr = arr.filter(x => x !== "none");
+          if (arr.includes(val)) arr = arr.filter(x => x !== val);
+          else arr.push(val);
+          if (!arr.length) arr = key === "injuries" ? ["none"] : ["floor"];
+        }
+        state.profile[key] = arr;
+        saveState();
+        render();
+      },
+      nextStep() {
+        if (state.step < state.totalSteps) {
+          state.step++;
+          render();
+        } else {
+          saveState();
+          state.view = "analyzing";
+          render();
+          setTimeout(() => {
+            state.view = "dashboard";
+            render();
+          }, 1300);
+        }
+      },
+      prevStep() {
+        if (state.step > 1) {
+          state.step--;
+          render();
+        } else {
+          state.view = "landing";
+          render();
+        }
+      },
+      selectWeek(w) {
+        state.selectedWeek = w;
+        render();
+      },
+      selectDay(idx) {
+        state.selectedDayIndex = idx;
+        render();
+      },
+      swapExercise(dayIdx, exIdx, currentId, muscle) {
+        const pool = filterByUserEquipment(state.allExercises, state.profile.equipment);
+        const sameMuscle = pool.filter(e => e.muscle === muscle && e.id !== currentId);
+        const candidates = sameMuscle.length ? sameMuscle : pool.filter(e => e.id !== currentId);
+        if (!candidates.length) {
+          showToast("No hay más variantes disponibles para este músculo.");
+          return;
+        }
+        const nextEx = candidates[Math.floor(Math.random() * candidates.length)];
+        const swapKey = `${state.selectedWeek}-${dayIdx}-${exIdx}`;
+        state.swappedExercises[swapKey] = nextEx.id;
+        showToast(`Cambiado por: ${nextEx.name}`);
+        render();
+      },
+      startWorkout(dayIdx) {
+        const plan = getWeeklyPlan();
+        if (!plan[dayIdx] || !plan[dayIdx].exercises.length) {
+          showToast("Cargando ejercicios...");
+          return;
+        }
+        this.stopTimer();
+        state.workout = {
+          dayIdx,
+          exerciseIdx: 0,
+          currentSet: 1,
+          isResting: false,
+          restRemaining: 0,
+          timerId: null,
+          soundEnabled: state.workout.soundEnabled
+        };
+        state.view = "workout";
+        render();
+      },
+      completeSet() {
+        const plan = getWeeklyPlan();
+        const day = plan[state.workout.dayIdx];
+        const ex = day.exercises[state.workout.exerciseIdx];
+        playBeep();
+
+        if (state.workout.currentSet < ex.sets) {
+          state.workout.currentSet++;
+          this.startRest(ex.restSeconds);
+        } else if (state.workout.exerciseIdx < day.exercises.length - 1) {
+          state.workout.exerciseIdx++;
+          state.workout.currentSet = 1;
+          this.startRest(ex.restSeconds);
+        } else {
+          this.finishWorkout();
+        }
+      },
+      startRest(seconds) {
+        this.stopTimer();
+        state.workout.isResting = true;
+        state.workout.restRemaining = seconds;
+        render();
+        state.workout.timerId = setInterval(() => {
+          state.workout.restRemaining--;
+          if (state.workout.restRemaining <= 0) {
+            this.skipRest();
+          } else {
+            const counter = document.getElementById("rest-counter");
+            if (counter) counter.textContent = `${state.workout.restRemaining}s`;
+          }
+        }, 1000);
+      },
+      skipRest() {
+        this.stopTimer();
+        state.workout.isResting = false;
+        playBeep();
+        render();
+      },
+      stopTimer() {
+        if (state.workout.timerId) {
+          clearInterval(state.workout.timerId);
+          state.workout.timerId = null;
+        }
+      },
+      finishWorkout() {
+        this.stopTimer();
+        const sessionKey = `W${state.selectedWeek}-D${state.workout.dayIdx + 1}`;
+        if (!state.progress.completedSessions.includes(sessionKey)) {
+          state.progress.completedSessions.push(sessionKey);
+          state.progress.streak++;
+          saveState();
+        }
+        showToast("🎉 ¡Sesión completada! Excelente trabajo en casa.");
+        state.view = "dashboard";
+        render();
+      },
+      openExerciseModal(id) {
+        const ex = state.allExercises.find(e => e.id === id);
+        if (!ex) return;
+        const tip = getHomePropTip(ex, state.profile.equipment);
+        const modal = document.getElementById("modal-content");
+        modal.innerHTML = `
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full">
+                ${MUSCLE_LABELS[ex.muscle] || ex.muscle}
+              </span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-2">${ex.name}</h3>
+            </div>
+            <button onclick="app.closeModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600">✕</button>
+          </div>
+          <div class="bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center mb-4 border border-slate-200">
+            <img src="${ex.gifUrl}" alt="${ex.name}" onerror="handleGifError(this, '${ex.file || ""}', '${ex.muscle}')" class="max-h-64 w-auto object-contain" />
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium mb-4">
+            ${tip}
+          </div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Instrucciones técnicas</h4>
+          <ol class="space-y-2 text-sm text-slate-700 list-decimal list-inside">
+            ${(ex.instructions || ["Mantén el abdomen firme y controla cada repetición."]).map(step => `<li>${step}</li>`).join("")}
+          </ol>
+        `;
+        const backdrop = document.getElementById("modal-backdrop");
+        backdrop.classList.remove("hidden");
+        backdrop.classList.add("flex");
+      },
+      closeModal() {
+        const backdrop = document.getElementById("modal-backdrop");
+        backdrop.classList.add("hidden");
+        backdrop.classList.remove("flex");
+      }
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          profile: state.profile,
+          progress: state.progress
+        }));
+      } catch (e) {}
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.profile) state.profile = { ...state.profile, ...parsed.profile };
+          if (parsed.progress) state.progress = { ...state.progress, ...parsed.progress };
+          state.view = "dashboard";
+        }
+      } catch (e) {}
+    }
+
+    function renderHeader() {
+      const container = document.getElementById("header-actions");
+      if (state.view === "landing" || state.view === "onboarding" || state.view === "analyzing") {
+        container.innerHTML = `
+          <button onclick="app.startOnboarding()" class="text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white transition shadow-sm">
+            Crear mi plan
+          </button>
+        `;
+        return;
+      }
+      container.innerHTML = `
+        <nav class="flex items-center gap-1 sm:gap-2">
+          <button onclick="app.setView('dashboard')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition ${state.view === 'dashboard' ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}">
+            Mi Plan
+          </button>
+          <button onclick="app.setView('library')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition ${state.view === 'library' ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}">
+            Biblioteca
+          </button>
+          <button onclick="app.startOnboarding()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+            ⚙️ Perfil
+          </button>
+        </nav>
+      `;
+    }
+
+    function renderLanding() {
+      return `
+        <div class="fade-in py-6 sm:py-12">
+          <div class="max-w-2xl mx-auto text-center">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold mb-5">
+              🏠 Sin máquinas • Adaptado a tu vida diaria y cosas de casa
+            </span>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              Transforma tu cuerpo con <span class="text-brand-600">calistenia inteligente</span> en casa
+            </h1>
+            <p class="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed">
+              Analizamos tu peso, edad, trabajo diario, descanso, hábitos y lo que tienes en tu hogar (suelo, silla, pared, mochila o mesa) para crear tu rutina con GIFs reales paso a paso.
+            </p>
+            <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button onclick="app.startOnboarding()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base shadow-lg shadow-brand-600/20 transition">
+                Comenzar evaluación gratuita →
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-12">
+            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div class="text-2xl mb-2">🧬</div>
+              <h3 class="font-bold text-slate-900">Adaptado a tus hábitos</h3>
+              <p class="text-sm text-slate-500 mt-1">Ajustamos descansos y calorías según tu sueño, actividad laboral, tabaco y alcohol.</p>
+            </div>
+            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div class="text-2xl mb-2">🪑</div>
+              <h3 class="font-bold text-slate-900">100% Objetos de Casa</h3>
+              <p class="text-sm text-slate-500 mt-1">Cero máquinas de gimnasio: usa el suelo, una silla firme, una pared o una mochila.</p>
+            </div>
+            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div class="text-2xl mb-2">🎬</div>
+              <h3 class="font-bold text-slate-900">Demostraciones en GIF</h3>
+              <p class="text-sm text-slate-500 mt-1">Visualiza cada movimiento con temporizador interactivo y cambio rápido de ejercicio.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboarding() {
+      const p = state.profile;
+      const pct = Math.round((state.step / state.totalSteps) * 100);
+      let body = "";
+
+      if (state.step === 1) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">¿Cuál es tu objetivo principal?</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Personalizaremos la intensidad y el volumen de tus sesiones en casa.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${[
+              { id: "weight_loss", title: "Perder grasa y definirme", sub: "Sesiones dinámicas y gasto calórico", icon: "🔥" },
+              { id: "muscle", title: "Ganar fuerza y músculo", sub: "Progresiones de tensión y control", icon: "💪" },
+              { id: "toning", title: "Tonificar todo el cuerpo", sub: "Equilibrio entre fuerza y resistencia", icon: "⚡" },
+              { id: "mobility", title: "Salud, postura y energía", sub: "Movilidad articular y core fuerte", icon: "🧘" }
+            ].map(o => `
+              <button type="button" onclick="app.updateProfile('goal', '${o.id}')"
+                class="p-4 rounded-2xl border-2 text-left transition flex items-center gap-3.5 ${p.goal === o.id ? 'border-brand-600 bg-brand-50/60' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                <span class="text-2xl">${o.icon}</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">${o.title}</div>
+                  <div class="text-xs text-slate-500">${o.sub}</div>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+
+          <h3 class="text-sm font-bold text-slate-700 mt-6 mb-3">Tu nivel actual en calistenia</h3>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${[
+              { id: "beginner", label: "Principiante" },
+              { id: "intermediate", label: "Intermedio" },
+              { id: "advanced", label: "Avanzado" }
+            ].map(l => `
+              <button type="button" onclick="app.updateProfile('level', '${l.id}')"
+                class="py-3 px-2 rounded-2xl border-2 font-bold text-xs sm:text-sm transition ${p.level === l.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700'}">
+                ${l.label}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.step === 2) {
+        const bio = calculateBiometrics(p);
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">Tus datos físicos</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Calculamos tu IMC y requerimiento energético diario.</p>
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <button type="button" onclick="app.updateProfile('gender', 'male')" class="p-3 rounded-2xl border-2 font-bold text-sm ${p.gender === 'male' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200'}">👨 Hombre</button>
+            <button type="button" onclick="app.updateProfile('gender', 'female')" class="p-3 rounded-2xl border-2 font-bold text-sm ${p.gender === 'female' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200'}">👩 Mujer</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <label class="text-xs font-bold text-slate-500">Edad (años)</label>
+              <input type="number" min="14" max="90" value="${p.age}" onchange="app.updateProfile('age', this.value)" class="w-full mt-1 text-lg font-extrabold bg-transparent outline-none" />
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <label class="text-xs font-bold text-slate-500">Estatura (cm)</label>
+              <input type="number" min="130" max="220" value="${p.height}" onchange="app.updateProfile('height', this.value)" class="w-full mt-1 text-lg font-extrabold bg-transparent outline-none" />
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <label class="text-xs font-bold text-slate-500">Peso actual (kg)</label>
+              <input type="number" min="35" max="220" value="${p.weight}" onchange="app.updateProfile('weight', this.value)" class="w-full mt-1 text-lg font-extrabold bg-transparent outline-none" />
+            </div>
+          </div>
+          <div class="mt-4 p-4 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-brand-800">IMC Estimado: ${bio.bmi}</div>
+              <div class="text-xs text-brand-700">Meta calórica sugerida: ~${bio.calories} kcal/día</div>
+            </div>
+            <span class="text-2xl">📊</span>
+          </div>
+        `;
+      } else if (state.step === 3) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">¿Cómo es tu vida diaria?</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Tu rutina laboral y descanso determinan la carga ideal de entrenamiento.</p>
+          <div class="space-y-2.5">
+            ${[
+              { id: "sedentary", label: "Trabajo sentado / escritorio", sub: "Poca movilidad durante el día", icon: "💻" },
+              { id: "light", label: "Actividad ligera", sub: "Camino o me muevo ocasionalmente", icon: "🚶" },
+              { id: "active", label: "Activo / de pie gran parte del día", sub: "Movimiento constante", icon: "🏃" },
+              { id: "physical", label: "Trabajo físico intenso", sub: "Esfuerzo muscular diario", icon: "🛠️" }
+            ].map(a => `
+              <button type="button" onclick="app.updateProfile('activity', '${a.id}')"
+                class="w-full p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 ${p.activity === a.id ? 'border-brand-600 bg-brand-50/60' : 'border-slate-200 bg-white'}">
+                <span class="text-xl">${a.icon}</span>
+                <div>
+                  <div class="font-bold text-sm text-slate-900">${a.label}</div>
+                  <div class="text-xs text-slate-500">${a.sub}</div>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+
+          <h3 class="text-sm font-bold text-slate-700 mt-5 mb-2.5">Horas de sueño promedio</h3>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${[
+              { id: "under_6", label: "Menos de 6h" },
+              { id: "6_7", label: "6 a 7 horas" },
+              { id: "over_7", label: "7 a 9 horas" }
+            ].map(s => `
+              <button type="button" onclick="app.updateProfile('sleep', '${s.id}')"
+                class="py-3 px-2 rounded-2xl border-2 font-bold text-xs ${p.sleep === s.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200'}">
+                ${s.label}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.step === 4) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">Hábitos de salud y recuperación</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Sin juicios: usamos esto para calibrar tus tiempos de descanso y oxigenación.</p>
+
+          <h3 class="text-sm font-bold text-slate-700 mb-2">¿Fumas o vapeas?</h3>
+          <div class="grid grid-cols-3 gap-2.5 mb-5">
+            ${[
+              { id: "no", label: "No fumo" },
+              { id: "occasional", label: "Ocasional" },
+              { id: "daily", label: "A diario" }
+            ].map(sm => `
+              <button type="button" onclick="app.updateProfile('smoking', '${sm.id}')"
+                class="py-3 px-2 rounded-2xl border-2 font-bold text-xs ${p.smoking === sm.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200'}">
+                ${sm.label}
+              </button>
+            `).join("")}
+          </div>
+
+          <h3 class="text-sm font-bold text-slate-700 mb-2">Consumo de alcohol</h3>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${[
+              { id: "never", label: "Nunca / Casi nunca" },
+              { id: "occasional", label: "Fines de semana" },
+              { id: "frequent", label: "Frecuente" }
+            ].map(al => `
+              <button type="button" onclick="app.updateProfile('alcohol', '${al.id}')"
+                class="py-3 px-2 rounded-2xl border-2 font-bold text-xs ${p.alcohol === al.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200'}">
+                ${al.label}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.step === 5) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">Molestias o zonas a cuidar</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Activaremos alertas técnicas en los ejercicios que involucren estas zonas.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${[
+              { id: "none", label: "Ninguna molestia", icon: "✅" },
+              { id: "wrists", label: "Muñecas sensibles", icon: "🖐️" },
+              { id: "shoulders", label: "Hombros delicados", icon: "💪" },
+              { id: "lower_back", label: "Zona lumbar", icon: "🦴" },
+              { id: "knees", label: "Rodillas", icon: "🦵" }
+            ].map(inj => {
+              const active = (p.injuries || []).includes(inj.id);
+              return `
+                <button type="button" onclick="app.toggleMulti('injuries', '${inj.id}')"
+                  class="p-3.5 rounded-2xl border-2 text-left flex items-center justify-between ${active ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white'}">
+                  <span class="font-bold text-sm text-slate-900">${inj.icon} ${inj.label}</span>
+                  <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold ${active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-transparent'}">✓</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else if (state.step === 6) {
+        body = `
+          <h2 class="text-2xl font-extrabold text-slate-900">¿Qué cosas de casa tienes disponibles?</h2>
+          <p class="text-sm text-slate-500 mt-1 mb-4">Selecciona varias opciones para adaptar los ejercicios a tu hogar (sin máquinas).</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
+            ${[
+              { id: "floor", label: "Solo suelo / colchoneta", sub: "Sin objetos extra", icon: "🧘‍♂️" },
+              { id: "chair", label: "Silla firme o sofá", sub: "Fondos, búlgaras y flexiones inclinadas", icon: "🪑" },
+              { id: "wall", label: "Pared despejada", sub: "Sentadilla isométrica y pino asistido", icon: "🧱" },
+              { id: "towel_backpack", label: "Toalla o mochila con peso", sub: "Deslizamientos en piso y lastre", icon: "🎒" },
+              { id: "table", label: "Mesa sólida y estable", sub: "Remos invertidos para espalda", icon: "🪵" },
+              { id: "pullup_bar", label: "Barra de dominadas", sub: "Si tienes barra en puerta o patio", icon: "🏗️" },
+              { id: "bands", label: "Bandas elásticas", sub: "Resistencia extra o asistencia", icon: "➰" }
+            ].map(eq => {
+              const active = (p.equipment || []).includes(eq.id);
+              return `
+                <button type="button" onclick="app.toggleMulti('equipment', '${eq.id}')"
+                  class="p-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 ${active ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white'}">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-xl">${eq.icon}</span>
+                    <div>
+                      <div class="font-bold text-xs sm:text-sm text-slate-900">${eq.label}</div>
+                      <div class="text-[11px] text-slate-500">${eq.sub}</div>
+                    </div>
+                  </div>
+                  <span class="w-5 h-5 shrink-0 rounded-md flex items-center justify-center text-xs font-bold ${active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-transparent'}">✓</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-slate-600">Días por semana</label>
+              <select onchange="app.updateProfile('daysPerWeek', Number(this.value))" class="w-full mt-1 p-3 rounded-2xl border border-slate-200 bg-white font-bold text-sm">
+                ${[3, 4, 5, 6].map(d => `<option value="${d}" ${Number(p.daysPerWeek) === d ? 'selected' : ''}>${d} días / semana</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-600">Duración por sesión</label>
+              <select onchange="app.updateProfile('sessionMinutes', Number(this.value))" class="w-full mt-1 p-3 rounded-2xl border border-slate-200 bg-white font-bold text-sm">
+                ${[15, 25, 35, 45].map(m => `<option value="${m}" ${Number(p.sessionMinutes) === m ? 'selected' : ''}>${m} minutos</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="max-w-xl mx-auto fade-in">
+          <div class="mb-5">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
+              <span>Paso ${state.step} de ${state.totalSteps}</span>
+              <span>${pct}% completado</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full bg-brand-600 transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm">
+            ${body}
+            <div class="mt-7 flex items-center justify-between gap-3">
+              <button type="button" onclick="app.prevStep()" class="px-5 py-3 rounded-2xl border border-slate-200 text-slate-700 font-bold text-sm hover:bg-slate-50">
+                ← Atrás
+              </button>
+              <button type="button" onclick="app.nextStep()" class="flex-1 py-3.5 px-6 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition">
+                ${state.step === state.totalSteps ? "Generar mi plan en casa ✨" : "Continuar →"}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnalyzing() {
+      return `
+        <div class="max-w-md mx-auto py-16 text-center fade-in">
+          <div class="w-16 h-16 mx-auto rounded-3xl bg-brand-100 text-brand-700 flex items-center justify-center text-3xl animate-bounce mb-5">
+            ⚡
+          </div>
+          <h2 class="text-2xl font-extrabold text-slate-900">Construyendo tu plan en casa...</h2>
+          <p class="text-sm text-slate-500 mt-2">
+            Filtrando ejercicios sin máquinas, ajustando descansos según tu índice de recuperación y preparando tus demostraciones en GIF.
+          </p>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      const bio = calculateBiometrics(state.profile);
+      const plan = getWeeklyPlan();
+      const activeDay = plan[state.selectedDayIndex] || plan[0];
+
+      return `
+        <div class="fade-in space-y-6">
+          <!-- Resumen metabólico y de recuperación -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <div class="text-xs font-semibold text-slate-400">Índice Recuperación</div>
+              <div class="text-xl font-extrabold text-brand-600 mt-0.5">${bio.recovery}%</div>
+              <div class="text-[11px] text-slate-500">Descanso: ${bio.recommendedRest}s</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <div class="text-xs font-semibold text-slate-400">Meta Diaria</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-0.5">${bio.calories} kcal</div>
+              <div class="text-[11px] text-slate-500">IMC: ${bio.bmi}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <div class="text-xs font-semibold text-slate-400">Sesiones Listas</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-0.5">${state.progress.completedSessions.length}</div>
+              <div class="text-[11px] text-slate-500">Racha: ${state.progress.streak} días</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80">
+              <div class="text-xs font-semibold text-slate-400">Modo Hogar</div>
+              <div class="text-xl font-extrabold text-emerald-700 mt-0.5">0 Máquinas</div>
+              <div class="text-[11px] text-slate-500">100% Calistenia</div>
+            </div>
+          </div>
+
+          <!-- Selector de Semanas y Días -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-xl font-extrabold text-slate-900">Tu Programa de 4 Semanas</h2>
+                <p class="text-xs text-slate-500">Toca cualquier GIF para ver la técnica o cambia un ejercicio si prefieres otra variante.</p>
+              </div>
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                ${[1, 2, 3, 4].map(w => `
+                  <button onclick="app.selectWeek(${w})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.selectedWeek === w ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">
+                    Sem ${w}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-5">
+              ${plan.map((d, idx) => {
+                const done = state.progress.completedSessions.includes(`W${state.selectedWeek}-D${d.dayNumber}`);
+                return `
+                  <button onclick="app.selectDay(${idx})"
+                    class="shrink-0 px-4 py-2.5 rounded-2xl border-2 text-left transition ${state.selectedDayIndex === idx ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white'}">
+                    <div class="text-xs font-extrabold ${state.selectedDayIndex === idx ? 'text-brand-700' : 'text-slate-800'}">
+                      Día ${d.dayNumber} ${done ? '✅' : ''}
+                    </div>
+                    <div class="text-[11px] text-slate-500 truncate max-w-[130px]">${d.title}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            ${state.apiStatus === "loading" ? `
+              <div class="py-12 text-center text-sm text-slate-500">Cargando catálogo de ejercicios reales...</div>
+            ` : state.apiStatus === "error" ? `
+              <div class="py-10 text-center">
+                <p class="text-sm text-red-600 font-semibold mb-3">No se pudo conectar con la base de ejercicios.</p>
+                <button onclick="loadExerciseCatalog()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Reintentar</button>
+              </div>
+            ` : activeDay ? `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-900">${activeDay.title}</h3>
+                  <p class="text-xs text-slate-500">${activeDay.focus} • ~${activeDay.duration} min</p>
+                </div>
+                <button onclick="app.startWorkout(${state.selectedDayIndex})" class="px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition">
+                  ▶ Iniciar entrenamiento guiado
+                </button>
+              </div>
+
+              <div class="divide-y divide-slate-100">
+                ${activeDay.exercises.map((ex, idx) => `
+                  <div class="py-4 flex items-start gap-4">
+                    <div onclick="app.openExerciseModal('${ex.id}')" class="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden cursor-pointer flex items-center justify-center">
+                      <span class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold flex items-center justify-center">${idx + 1}</span>
+                      <img src="${ex.gifUrl}" alt="${ex.name}" onerror="handleGifError(this, '${ex.file || ""}', '${ex.muscle}')" class="w-full h-full object-contain" />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-50 text-brand-700">
+                        ${MUSCLE_LABELS[ex.muscle] || ex.muscle}
+                      </span>
+                      <h4 onclick="app.openExerciseModal('${ex.id}')" class="font-bold text-slate-900 text-sm sm:text-base mt-1 cursor-pointer hover:text-brand-700">
+                        ${ex.name}
+                      </h4>
+                      <div class="flex flex-wrap items-center gap-2 sm:gap-3 mt-1.5 text-xs text-slate-500 font-medium">
+                        <span class="bg-slate-100 px-2.5 py-1 rounded-lg text-slate-700 font-semibold">${ex.sets} series × ${ex.reps}</span>
+                        <span>⏳ Descanso: ${ex.restSeconds}s</span>
+                        <button type="button" onclick="app.swapExercise(${state.selectedDayIndex}, ${idx}, '${ex.id}', '${ex.muscle}')"
+                          class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 font-semibold transition">
+                          🔄 Cambiar ejercicio
+                        </button>
+                      </div>
+                      ${ex.homePropTip ? `<p class="text-[11px] text-emerald-700 font-medium mt-1.5 leading-snug">${ex.homePropTip}</p>` : ""}
+                      ${ex.injuryWarning ? `<p class="text-[11px] text-amber-700 mt-1 leading-snug">⚠️ ${ex.injuryWarning}</p>` : ""}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkout() {
+      const plan = getWeeklyPlan();
+      const day = plan[state.workout.dayIdx];
+      const currentEx = day.exercises[state.workout.exerciseIdx];
+
+      return `
+        <div class="max-w-xl mx-auto fade-in">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="app.setView('dashboard')" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-3 py-2 rounded-xl bg-white border border-slate-200">
+              ← Salir de sesión
+            </button>
+            <span class="text-xs font-bold text-slate-500">
+              Ejercicio ${state.workout.exerciseIdx + 1} de ${day.exercises.length}
+            </span>
+            <button onclick="state.workout.soundEnabled = !state.workout.soundEnabled; render();" class="text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-200">
+              ${state.workout.soundEnabled ? "🔊 Sonido" : "🔇 Silencio"}
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center">
+            ${state.workout.isResting ? `
+              <div class="py-8">
+                <span class="text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-3 py-1 rounded-full">Tiempo de recuperación</span>
+                <div id="rest-counter" class="text-6xl font-extrabold text-slate-900 my-5">${state.workout.restRemaining}s</div>
+                <p class="text-sm text-slate-500 mb-6">Siguiente: <strong class="text-slate-800">${currentEx.name}</strong> (Serie ${state.workout.currentSet} de ${currentEx.sets})</p>
+                <button onclick="app.skipRest()" class="px-6 py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-sm">
+                  Saltar descanso →
+                </button>
+              </div>
+            ` : `
+              <span class="inline-block text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-3 py-1 rounded-full mb-2">
+                Serie ${state.workout.currentSet} de ${currentEx.sets}
+              </span>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">${currentEx.name}</h2>
+              <div class="text-lg font-bold text-brand-600 mt-1">${currentEx.reps}</div>
+
+              <div class="my-5 bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-200">
+                <img src="${currentEx.gifUrl}" alt="${currentEx.name}" onerror="handleGifError(this, '${currentEx.file || ""}', '${currentEx.muscle}')" class="max-h-64 w-auto object-contain" />
+              </div>
+
+              ${currentEx.homePropTip ? `<p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-3 rounded-xl mb-3 text-left">${currentEx.homePropTip}</p>` : ""}
+              ${currentEx.injuryWarning ? `<p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 p-3 rounded-xl mb-3 text-left">⚠️ ${currentEx.injuryWarning}</p>` : ""}
+
+              <button onclick="app.completeSet()" class="w-full py-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-base shadow-lg transition">
+                ✓ Serie completada
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLibrary() {
+      const pool = filterByUserEquipment(state.allExercises, state.profile.equipment);
+      const filtered = pool.filter(ex => {
+        const matchMuscle = state.libraryFilterMuscle === "all" || ex.muscle === state.libraryFilterMuscle;
+        const matchQuery = !state.librarySearch || ex.name.toLowerCase().includes(state.librarySearch.toLowerCase());
+        return matchMuscle && matchQuery;
+      });
+
+      const muscles = Array.from(new Set(pool.map(e => e.muscle)));
+
+      return `
+        <div class="fade-in space-y-5">
+          <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+            <h2 class="text-xl font-extrabold text-slate-900">Biblioteca de Ejercicios en Casa (${filtered.length})</h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Filtrados automáticamente según las cosas de casa que seleccionaste.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input type="text" placeholder="Buscar ejercicio (ej. flexiones, sentadilla, plancha)..."
+                value="${state.librarySearch}" oninput="state.librarySearch = this.value; render();"
+                class="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 text-sm outline-none focus:border-brand-600" />
+              <select onchange="state.libraryFilterMuscle = this.value; render();"
+                class="px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold bg-white">
+                <option value="all">Todos los músculos</option>
+                ${muscles.map(m => `<option value="${m}" ${state.libraryFilterMuscle === m ? 'selected' : ''}>${MUSCLE_LABELS[m] || m}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            ${filtered.slice(0, 60).map(ex => `
+              <div onclick="app.openExerciseModal('${ex.id}')" class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm hover:border-brand-500 transition cursor-pointer flex flex-col">
+                <div class="h-40 bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center mb-3 border border-slate-100">
+                  <img src="${ex.gifUrl}" alt="${ex.name}" loading="lazy" onerror="handleGifError(this, '${ex.file || ""}', '${ex.muscle}')" class="max-h-full w-auto object-contain" />
+                </div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-brand-700">${MUSCLE_LABELS[ex.muscle] || ex.muscle}</span>
+                <h3 class="font-bold text-sm text-slate-900 mt-1 line-clamp-2">${ex.name}</h3>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderHeader();
+      const root = document.getElementById("app-root");
+      if (state.view === "landing") root.innerHTML = renderLanding();
+      else if (state.view === "onboarding") root.innerHTML = renderOnboarding();
+      else if (state.view === "analyzing") root.innerHTML = renderAnalyzing();
+      else if (state.view === "dashboard") root.innerHTML = renderDashboard();
+      else if (state.view === "workout") root.innerHTML = renderWorkout();
+      else if (state.view === "library") root.innerHTML = renderLibrary();
+    }
+
+    window.onload = function () {
+      loadSavedState();
+      render();
+      loadExerciseCatalog();
+    };
+  </script>
+</body>
+</html>
