@@ -17,8 +17,10 @@ import { AnalyzingView } from "./features/onboarding/AnalyzingView";
 import { OnboardingWizard } from "./features/onboarding/OnboardingWizard";
 import { OverviewView } from "./features/overview/OverviewView";
 import { ProgressView } from "./features/progress/ProgressView";
+import { SkillsView } from "./features/skills/SkillsView";
 import { WorkoutView } from "./features/workout/WorkoutView";
 import { AppStateProvider, useAppState } from "./hooks/useAppState";
+import { useCloudSync } from "./hooks/useCloudSync";
 import { useExerciseCatalog } from "./hooks/useExerciseCatalog";
 import { useHydrationReminders } from "./hooks/useHydrationReminders";
 import { usePwa } from "./hooks/usePwa";
@@ -40,6 +42,7 @@ function CalisFlowApp() {
   const hydrationReminders = useHydrationReminders(app.hydration, (enabled) =>
     app.updateHydrationSettings({ notificationsEnabled: enabled })
   );
+  const cloud = useCloudSync(app.persistedState, app.applyCloudState);
   const { biometrics, filteredPool, weeklyPlan } = useWeeklyPlan(
     catalog.exercises,
     app.profile,
@@ -138,7 +141,8 @@ function CalisFlowApp() {
         requestedView === "library" ||
         requestedView === "dashboard" ||
         requestedView === "progress" ||
-        requestedView === "hydration")
+        requestedView === "hydration" ||
+        requestedView === "skills")
     ) {
       app.setView(requestedView);
     }
@@ -383,11 +387,24 @@ function CalisFlowApp() {
             <LibraryView pool={filteredPool} onSelectExercise={setDetailExercise} />
           )}
 
+          {app.view === "skills" && (
+            <SkillsView
+              unlockedSkillIds={app.progress.unlockedSkillIds}
+              onToggleSkill={(skillId) => {
+                const unlocked = app.toggleSkill(skillId);
+                toast.showToast(
+                  unlocked ? "¡Hito desbloqueado! +XP sumado a tu rango." : "Hito desmarcado."
+                );
+              }}
+            />
+          )}
+
           {app.view === "progress" && (
             <ProgressView
               profile={app.profile}
               progress={app.progress}
               persistedState={app.persistedState}
+              cloud={cloud}
               onRecordWeight={app.recordWeight}
               onImportBackup={app.importStateBackup}
               onNotify={toast.showToast}

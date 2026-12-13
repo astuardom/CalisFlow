@@ -10,8 +10,18 @@ Aplicación web progresiva (PWA) para entrenar calistenia en casa sin máquinas,
 - **Entrenamiento guiado autónomo (Obsidian Focus Mode):** temporizador de comienzo, ejecución y descanso encadenados sin pulsar siguiente, guía por voz en español (`Web Speech API`), metrónomo de tempo opcional, calentamiento articular y vuelta a la calma con GIFs reales, Screen Wake Lock y calibración post-sesión (RPE).
 - **Progresión / regresión en 1 clic:** botones *Más fácil*, *Más difícil* y reemplazo visual sin duplicar ejercicios del día.
 - **Hidratación dividida con notificaciones:** cálculo automático según tu perfil dividido en tomas horarias (ej. `300 cc`), notificaciones PWA/navegador, avisos in-app y exportación de alarmas `.ics`.
-- **Progreso y portabilidad:** seguimiento de peso con gráfica SVG, historial de sesiones, calendario `.ics` y respaldo Exportar/Importar `.json`.
-- **PWA instalable y offline:** manifest, iconos adaptativos, Service Worker con caché de App Shell y GIFs, y catálogo base offline.
+- **Progreso, Habilidades y Nube:** seguimiento de peso con gráfica SVG, historial de sesiones, **Rutas de Habilidades (*Skill Trees*)** con 20 hitos y XP, calendario `.ics`, respaldo `.json` y sincronización opcional con **Supabase**.
+- **PWA instalable y offline:** manifest, iconos adaptativos, Service Worker con caché de App Shell y GIFs, configuración `vercel.json` y catálogo base offline.
+
+## Despliegue en Vercel + Supabase (Opcional)
+
+1. **Supabase:**
+   - Abre tu proyecto en Supabase → **SQL Editor** y ejecuta [`supabase/schema.sql`](supabase/schema.sql) para crear la tabla `calisflow_user_state` con políticas **RLS**.
+   - En **Authentication → URL Configuration**, añade tu dominio de Vercel en *Site URL* y *Redirect URLs*.
+   - Copia `Project URL` y `anon / publishable key` desde **Settings → API**.
+2. **Vercel:**
+   - Importa este repositorio de GitHub en Vercel (detecta Vite y [`vercel.json`](vercel.json) automáticamente).
+   - Agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en **Settings → Environment Variables** (ver `.env.example`) y despliega.
 
 ## Stack
 

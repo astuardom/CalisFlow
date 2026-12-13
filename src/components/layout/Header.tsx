@@ -1,4 +1,5 @@
 import {
+  Award,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -62,13 +63,14 @@ export function Header({
               view === "dashboard" ||
               view === "library" ||
               view === "progress" ||
-              view === "hydration") && (
+              view === "hydration" ||
+              view === "skills") && (
             <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => onSelectView("overview")}
                 aria-current={view === "overview" ? "page" : undefined}
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   view === "overview"
                     ? "bg-ink text-canvas"
                     : "text-ink-muted hover:text-ink hover:bg-surface-muted"
@@ -81,20 +83,33 @@ export function Header({
                 type="button"
                 onClick={() => onSelectView("dashboard")}
                 aria-current={view === "dashboard" ? "page" : undefined}
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   view === "dashboard"
                     ? "bg-ink text-canvas"
                     : "text-ink-muted hover:text-ink hover:bg-surface-muted"
                 }`}
               >
                 <CalendarDays className="w-4 h-4" aria-hidden="true" />
-                Mi Plan
+                Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectView("skills")}
+                aria-current={view === "skills" ? "page" : undefined}
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  view === "skills"
+                    ? "bg-ink text-canvas"
+                    : "text-ink-muted hover:text-ink hover:bg-surface-muted"
+                }`}
+              >
+                <Award className="w-4 h-4" aria-hidden="true" />
+                Habilidades
               </button>
               <button
                 type="button"
                 onClick={() => onSelectView("hydration")}
                 aria-current={view === "hydration" ? "page" : undefined}
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   view === "hydration"
                     ? "bg-ink text-canvas"
                     : "text-ink-muted hover:text-ink hover:bg-surface-muted"
@@ -107,7 +122,7 @@ export function Header({
                 type="button"
                 onClick={() => onSelectView("library")}
                 aria-current={view === "library" ? "page" : undefined}
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   view === "library"
                     ? "bg-ink text-canvas"
                     : "text-ink-muted hover:text-ink hover:bg-surface-muted"
@@ -120,7 +135,7 @@ export function Header({
                 type="button"
                 onClick={() => onSelectView("progress")}
                 aria-current={view === "progress" ? "page" : undefined}
-                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   view === "progress"
                     ? "bg-ink text-canvas"
                     : "text-ink-muted hover:text-ink hover:bg-surface-muted"
@@ -132,7 +147,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onStartOnboarding}
-                className="min-h-[40px] px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
+                className="min-h-[40px] px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
               >
                 <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
                 Perfil
@@ -147,8 +162,21 @@ export function Header({
               view === "dashboard" ||
               view === "library" ||
               view === "progress" ||
-              view === "hydration") && (
+              view === "hydration" ||
+              view === "skills") && (
               <>
+                <button
+                  type="button"
+                  onClick={() => onSelectView("skills")}
+                  aria-label="Abrir rutas de habilidades"
+                  className={`md:hidden min-w-[40px] min-h-[40px] px-2.5 rounded-xl border inline-flex items-center justify-center cursor-pointer transition-colors ${
+                    view === "skills"
+                      ? "border-kinetic bg-kinetic-soft text-kinetic"
+                      : "border-border-subtle bg-surface hover:bg-surface-muted text-ink"
+                  }`}
+                >
+                  <Award className="w-4 h-4" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   onClick={() => onSelectView("library")}

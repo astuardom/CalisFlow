@@ -3,6 +3,7 @@ import { clampNumber, sanitizeBiometricValue } from "../domain/biometrics";
 import { createDefaultHydrationState } from "../domain/hydration";
 import { createDefaultProfile } from "../domain/profileRules";
 import { calculateStreakFromDates, clampIntensityOffset } from "../domain/progressRules";
+import { ALL_SKILL_NODE_IDS } from "../domain/skillTrees";
 import type {
   ActivityType,
   AlcoholType,
@@ -212,6 +213,16 @@ export function sanitizeProgress(raw: unknown, referenceDate: Date = new Date())
       ? Math.round(data.totalMinutesTrained)
       : 0;
 
+  const unlockedSkillIds = Array.isArray(data.unlockedSkillIds)
+    ? Array.from(
+        new Set(
+          data.unlockedSkillIds.filter(
+            (id): id is string => typeof id === "string" && ALL_SKILL_NODE_IDS.has(id)
+          )
+        )
+      )
+    : [];
+
   return {
     completedSessions,
     sessionDates,
@@ -221,6 +232,7 @@ export function sanitizeProgress(raw: unknown, referenceDate: Date = new Date())
     totalMinutesTrained,
     weightLog: sanitizeWeightLog(data.weightLog),
     history: sanitizeHistory(data.history),
+    unlockedSkillIds,
   };
 }
 
@@ -323,6 +335,7 @@ export function createInitialPersistedState(): PersistedStateV4 {
       totalMinutesTrained: 0,
       weightLog: [],
       history: [],
+      unlockedSkillIds: [],
     },
     swappedExercises: {},
     hydration: createDefaultHydrationState(),

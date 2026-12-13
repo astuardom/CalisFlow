@@ -20,6 +20,7 @@ import {
   logWeightEntry,
   recordCompletedSession,
 } from "../domain/progressRules";
+import { toggleSkillNode } from "../domain/skillTrees";
 import type {
   AppView,
   EquipmentType,
@@ -72,7 +73,9 @@ interface AppStateContextValue {
   submitSessionRpe: (historyId: string, rpe: RpeFeedback) => number;
   resetIntensityOffset: () => void;
   recordWeight: (weightKg: number) => void;
+  toggleSkill: (skillId: string) => boolean;
   importStateBackup: (imported: PersistedStateV4) => void;
+  applyCloudState: (remote: PersistedStateV4) => void;
   updateHydrationSettings: (patch: Partial<HydrationSettings>) => void;
   toggleHydrationSlot: (slotId: string) => void;
   markNextHydrationDone: () => HydrationSlot | null;
@@ -289,10 +292,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const toggleSkill = useCallback(
+    (skillId: string): boolean => {
+      const willUnlock = !persisted.progress.unlockedSkillIds.includes(skillId);
+      setPersisted((prev) => ({
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        progress: {
+          ...prev.progress,
+          unlockedSkillIds: toggleSkillNode(prev.progress.unlockedSkillIds, skillId),
+        },
+      }));
+      return willUnlock;
+    },
+    [persisted.progress.unlockedSkillIds]
+  );
+
   const importStateBackup = useCallback(
     (imported: PersistedStateV4) => {
       const normalized: PersistedStateV4 = {
         ...imported,
+        updatedAt: new Date().toISOString(),
         onboardingCompleted: true,
       };
       setPersisted(normalized);
@@ -302,6 +322,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     },
     [setView]
   );
+
+  const applyCloudState = useCallback((remote: PersistedStateV4) => {
+    setPersisted(remote);
+    savePersistedState(remote);
+    if (remote.onboardingCompleted) {
+      setViewState((curr) => (curr === "landing" ? "overview" : curr));
+    }
+  }, []);
 
   const updateHydrationSettings = useCallback((patch: Partial<HydrationSettings>) => {
     setPersisted((prev) => {
@@ -375,7 +403,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       submitSessionRpe,
       resetIntensityOffset,
       recordWeight,
+      toggleSkill,
       importStateBackup,
+      applyCloudState,
       updateHydrationSettings,
       toggleHydrationSlot,
       markNextHydrationDone,
@@ -403,7 +433,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       submitSessionRpe,
       resetIntensityOffset,
       recordWeight,
+      toggleSkill,
       importStateBackup,
+      applyCloudState,
       updateHydrationSettings,
       toggleHydrationSlot,
       markNextHydrationDone,

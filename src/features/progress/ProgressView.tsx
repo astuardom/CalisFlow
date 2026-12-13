@@ -9,8 +9,10 @@ import {
   Upload,
 } from "lucide-react";
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { CloudSyncCard } from "../../components/ui/CloudSyncCard";
 import { toLocalIsoDate } from "../../domain/progressRules";
 import type { PersistedStateV4, RpeFeedback, UserProfile, WorkoutProgress } from "../../domain/types";
+import type { UseCloudSyncResult } from "../../hooks/useCloudSync";
 import { downloadStateBackup, parseImportedBackup } from "../../services/backup";
 import { downloadCalendarIcs } from "../../services/calendarExport";
 
@@ -18,6 +20,7 @@ interface ProgressViewProps {
   profile: UserProfile;
   progress: WorkoutProgress;
   persistedState: PersistedStateV4;
+  cloud: UseCloudSyncResult;
   onRecordWeight: (weightKg: number) => void;
   onImportBackup: (state: PersistedStateV4) => void;
   onNotify: (message: string) => void;
@@ -128,6 +131,7 @@ export function ProgressView({
   profile,
   progress,
   persistedState,
+  cloud,
   onRecordWeight,
   onImportBackup,
   onNotify,
@@ -368,7 +372,10 @@ export function ProgressView({
           )}
         </section>
 
-        <section className="lg:col-span-5 bg-surface rounded-3xl p-5 sm:p-6 border border-border-subtle space-y-4">
+        <div className="lg:col-span-5 space-y-5">
+          <CloudSyncCard cloud={cloud} onNotify={onNotify} />
+
+          <section className="bg-surface rounded-3xl p-5 sm:p-6 border border-border-subtle space-y-4">
           <div>
             <h2 className="text-base font-extrabold text-ink">Respaldo portátil de tus datos</h2>
             <p className="text-xs text-ink-muted mt-1 leading-relaxed">
@@ -410,7 +417,8 @@ export function ProgressView({
               aria-label="Seleccionar archivo de respaldo JSON"
             />
           </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

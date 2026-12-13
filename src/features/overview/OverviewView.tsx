@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -30,6 +31,7 @@ import {
 } from "../../domain/dashboardAnalytics";
 import { formatLiters, type HydrationSummary } from "../../domain/hydration";
 import { toLocalIsoDate } from "../../domain/progressRules";
+import { getSkillProgressSummary } from "../../domain/skillTrees";
 import type {
   AppView,
   BiometricsResult,
@@ -139,6 +141,10 @@ export function OverviewView({
     [profile.daysPerWeek, progress.completedSessions]
   );
   const muscleBalance = useMemo(() => calculateWeeklyMuscleBalance(weeklyPlan), [weeklyPlan]);
+  const skillSummary = useMemo(
+    () => getSkillProgressSummary(progress.unlockedSkillIds),
+    [progress.unlockedSkillIds]
+  );
   const insights = useMemo(
     () =>
       generateCoachInsights({
@@ -623,6 +629,16 @@ export function OverviewView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate("skills")}
+              className="min-h-[42px] px-3.5 rounded-xl bg-obsidian text-volt hover:bg-obsidian-card text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Award className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Habilidades ({skillSummary.unlockedCount}/{skillSummary.totalCount})
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => onNavigate("dashboard")}

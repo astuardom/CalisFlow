@@ -27,7 +27,8 @@ export type AppView =
   | "workout"
   | "library"
   | "progress"
-  | "hydration";
+  | "hydration"
+  | "skills";
 
 export type RpeFeedback = "easy" | "ideal" | "hard";
 export type WorkoutPhaseBlock = "warmup" | "main" | "cooldown";
@@ -145,6 +146,7 @@ export interface WorkoutProgress {
   totalMinutesTrained: number;
   weightLog: WeightEntry[];
   history: SessionHistoryItem[];
+  unlockedSkillIds: string[];
 }
 
 export interface HydrationSettings {

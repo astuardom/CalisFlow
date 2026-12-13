@@ -20,7 +20,8 @@ export function MobileBottomNav({
       view !== "dashboard" &&
       view !== "library" &&
       view !== "progress" &&
-      view !== "hydration")
+      view !== "hydration" &&
+      view !== "skills")
   ) {
     return null;
   }
