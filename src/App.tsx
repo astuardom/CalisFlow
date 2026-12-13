@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Header } from "./components/layout/Header";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
+import { AuthModal, type AuthModalInitialTab } from "./components/ui/AuthModal";
 import { ExerciseDetailModal } from "./components/ui/ExerciseDetailModal";
 import { HydrationReminderBanner } from "./components/ui/HydrationReminderBanner";
 import { PwaStatusBars } from "./components/ui/PwaInstallBar";
@@ -53,6 +54,21 @@ function CalisFlowApp() {
 
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
   const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<AuthModalInitialTab>("signup");
+
+  const openAuthModal = useCallback((tab: AuthModalInitialTab = "signup") => {
+    setAuthModalTab(tab);
+    setAuthModalOpen(true);
+  }, []);
+
+  // Hydrate displayName from Supabase user metadata when logging in on a new device
+  useEffect(() => {
+    const metaName = cloud.user?.user_metadata?.display_name;
+    if (typeof metaName === "string" && metaName.trim() && !app.profile.displayName) {
+      app.updateProfileField("displayName", metaName.trim().slice(0, 40));
+    }
+  }, [app, cloud.user]);
 
   const previewExercise = useMemo(() => {
     const pushup = filteredPool.find(
@@ -163,6 +179,9 @@ function CalisFlowApp() {
         onboardingStep={app.onboardingStep}
         onboardingCompleted={app.onboardingCompleted}
         canPromptInstall={pwa.canPromptInstall}
+        isCloudSignedIn={Boolean(cloud.user)}
+        displayName={app.profile.displayName}
+        onOpenAuth={(tab) => openAuthModal(tab)}
         onInstallApp={() => {
           void handleInstallPwa();
         }}
@@ -221,6 +240,11 @@ function CalisFlowApp() {
             onExit={() => app.setView("dashboard")}
             onCompleteSession={app.completeWorkoutSession}
             onSubmitRpe={app.submitSessionRpe}
+            isCloudSignedIn={Boolean(cloud.user)}
+            onOpenAuth={() => {
+              app.setView("overview");
+              openAuthModal("signup");
+            }}
           />
         </main>
       ) : (
@@ -230,6 +254,7 @@ function CalisFlowApp() {
               previewExercise={previewExercise}
               totalHomeExercises={filteredPool.length}
               onStartOnboarding={() => app.startOnboarding(1)}
+              onOpenLogin={() => openAuthModal("login")}
             />
           )}
 
@@ -266,6 +291,8 @@ function CalisFlowApp() {
               weeklyPlan={weeklyPlan}
               selectedWeek={app.selectedWeek}
               selectedDayIndex={app.selectedDayIndex}
+              isCloudSignedIn={Boolean(cloud.user)}
+              onOpenAuth={(tab) => openAuthModal(tab)}
               onSelectDayAndOpenPlan={(dayIdx) => {
                 app.selectDay(dayIdx);
                 app.setView("dashboard");
@@ -432,6 +459,16 @@ function CalisFlowApp() {
         candidates={swapCandidates}
         onSelect={handleConfirmSwap}
         onClose={() => setSwapTarget(null)}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        initialTab={authModalTab}
+        currentDisplayName={app.profile.displayName}
+        cloud={cloud}
+        onSaveDisplayName={(nextName) => app.updateProfileField("displayName", nextName)}
+        onClose={() => setAuthModalOpen(false)}
+        onNotify={toast.showToast}
       />
 
       <Toast message={toast.message} />

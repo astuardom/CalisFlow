@@ -93,7 +93,11 @@ export function sanitizeProfile(raw: unknown): UserProfile {
     ? rawSession
     : defaults.sessionMinutes;
 
+  const rawDisplayName =
+    typeof data.displayName === "string" ? data.displayName.trim().slice(0, 40) : "";
+
   return {
+    displayName: rawDisplayName || undefined,
     goal: pickEnum(data.goal, ALLOWED_GOALS, defaults.goal),
     level: pickEnum(data.level, ALLOWED_LEVELS, defaults.level),
     gender: pickEnum(data.gender, ALLOWED_GENDERS, defaults.gender),

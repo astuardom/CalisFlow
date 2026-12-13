@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Clock, Home, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Home, LogIn, ShieldCheck, Sparkles } from "lucide-react";
 import { ExerciseGif } from "../../components/ui/ExerciseGif";
 import { MUSCLE_LABELS } from "../../data/constants";
 import type { Exercise } from "../../domain/types";
@@ -7,12 +7,14 @@ interface LandingViewProps {
   previewExercise: Exercise | null;
   totalHomeExercises: number;
   onStartOnboarding: () => void;
+  onOpenLogin: () => void;
 }
 
 export function LandingView({
   previewExercise,
   totalHomeExercises,
   onStartOnboarding,
+  onOpenLogin,
 }: LandingViewProps) {
   return (
     <div className="animate-view-enter py-4 sm:py-10 space-y-12">
@@ -42,10 +44,18 @@ export function LandingView({
               <span>Comenzar evaluación gratuita</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
-            <div className="text-sm text-ink-muted px-2">
-              Toma 1 minuto · Sin registro ni cuentas
-            </div>
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="min-h-[52px] px-5 rounded-2xl bg-surface border border-border-subtle hover:border-ink text-ink font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <LogIn className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+              <span>Ya tengo cuenta</span>
+            </button>
           </div>
+          <p className="text-xs text-ink-muted">
+            Toma 1 minuto · Empieza gratis sin registro y guarda tu progreso en la nube cuando quieras.
+          </p>
 
           <div className="grid grid-cols-3 gap-4 pt-4 border-t border-border-subtle max-w-lg">
             <div>

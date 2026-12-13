@@ -3,11 +3,13 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  Cloud,
   Download,
   Droplets,
   Dumbbell,
   LayoutDashboard,
   SlidersHorizontal,
+  UserCircle2,
   X,
 } from "lucide-react";
 import type { AppView } from "../../domain/types";
@@ -17,6 +19,9 @@ interface HeaderProps {
   onboardingStep: number;
   onboardingCompleted: boolean;
   canPromptInstall: boolean;
+  isCloudSignedIn: boolean;
+  displayName?: string;
+  onOpenAuth: (tab: "login" | "signup") => void;
   onInstallApp: () => void;
   onGoHome: () => void;
   onSelectView: (view: AppView) => void;
@@ -28,6 +33,9 @@ export function Header({
   onboardingStep,
   onboardingCompleted,
   canPromptInstall,
+  isCloudSignedIn,
+  displayName,
+  onOpenAuth,
   onInstallApp,
   onGoHome,
   onSelectView,
@@ -199,6 +207,35 @@ export function Header({
                 </button>
               </>
             )}
+
+          {view !== "onboarding" && view !== "analyzing" && (
+            <button
+              type="button"
+              onClick={() => onOpenAuth(isCloudSignedIn ? "login" : view === "landing" ? "login" : "signup")}
+              aria-label={isCloudSignedIn ? "Ver cuenta sincronizada" : "Iniciar sesión o crear cuenta"}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                isCloudSignedIn
+                  ? "border-recovery-border bg-recovery-soft text-recovery"
+                  : "border-border-subtle bg-surface hover:bg-surface-muted text-ink"
+              }`}
+            >
+              {isCloudSignedIn ? (
+                <>
+                  <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline max-w-[100px] truncate">
+                    {displayName || "Nube"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <UserCircle2 className="w-4 h-4 text-kinetic shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {view === "landing" ? "Entrar" : "Guardar"}
+                  </span>
+                </>
+              )}
+            </button>
+          )}
 
           {canPromptInstall && view !== "onboarding" && (
             <button

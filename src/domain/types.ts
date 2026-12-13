@@ -37,6 +37,7 @@ export type CatalogStatus = "loading" | "ready" | "error";
 export type CatalogSource = "network" | "cache" | "fallback";
 
 export interface UserProfile {
+  displayName?: string;
   goal: GoalType;
   level: LevelType;
   gender: GenderType;

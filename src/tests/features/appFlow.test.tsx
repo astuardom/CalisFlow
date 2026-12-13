@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuthModal } from "../../components/ui/AuthModal";
 import { FALLBACK_EXERCISES } from "../../data/fallbackCatalog";
 import type { WorkoutDay } from "../../domain/types";
 import { LibraryView } from "../../features/library/LibraryView";
 import { WorkoutView } from "../../features/workout/WorkoutView";
+import type { UseCloudSyncResult } from "../../hooks/useCloudSync";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -118,5 +120,50 @@ describe("WorkoutView hands-free autonomous flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /fácil/i }));
     expect(onSubmitRpe).toHaveBeenCalledWith("W1-D1-test", "easy");
     expect(screen.getByText(/subimos ligeramente repeticiones/i)).toBeInTheDocument();
+  });
+});
+
+describe("AuthModal optional signup flow", () => {
+  it("submits optional name, email, and password cleanly on signup", async () => {
+    const signUpMock = vi.fn().mockResolvedValue({ ok: true, message: "Cuenta creada." });
+    const onSaveName = vi.fn();
+    const onNotify = vi.fn();
+
+    const cloudMock: UseCloudSyncResult = {
+      isConfigured: true,
+      user: null,
+      status: "idle",
+      lastSyncedAt: null,
+      errorMessage: null,
+      signInWithMagicLink: vi.fn(),
+      signInWithPassword: vi.fn(),
+      signUpWithPassword: signUpMock,
+      signOut: vi.fn(),
+      syncNow: vi.fn(),
+    };
+
+    render(
+      <AuthModal
+        isOpen={true}
+        initialTab="signup"
+        cloud={cloudMock}
+        onSaveDisplayName={onSaveName}
+        onClose={vi.fn()}
+        onNotify={onNotify}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/tu nombre/i), { target: { value: "Alex" } });
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), {
+      target: { value: "alex@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "calistenia123" } });
+    fireEvent.click(screen.getByRole("button", { name: /crear cuenta gratis y guardar/i }));
+
+    await waitFor(() => {
+      expect(onSaveName).toHaveBeenCalledWith("Alex");
+      expect(signUpMock).toHaveBeenCalledWith("alex@example.com", "calistenia123", "Alex");
+      expect(onNotify).toHaveBeenCalledWith("Cuenta creada.");
+    });
   });
 });

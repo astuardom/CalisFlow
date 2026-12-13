@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Cloud,
   Droplets,
   Flame,
   HeartPulse,
@@ -19,8 +20,9 @@ import {
   Sparkles,
   TrendingUp,
   Trophy,
+  X,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { EQUIPMENT_OPTIONS, GOAL_OPTIONS, INJURY_OPTIONS } from "../../data/onboardingOptions";
 import {
   calculateProgramProgress,
@@ -49,6 +51,8 @@ interface OverviewViewProps {
   weeklyPlan: WorkoutDay[];
   selectedWeek: number;
   selectedDayIndex: number;
+  isCloudSignedIn: boolean;
+  onOpenAuth: (tab: "signup" | "login") => void;
   onSelectDayAndOpenPlan: (dayIdx: number) => void;
   onStartWorkout: (dayIdx: number) => void;
   onMarkNextWater: () => void;
@@ -123,6 +127,8 @@ export function OverviewView({
   weeklyPlan,
   selectedWeek,
   selectedDayIndex,
+  isCloudSignedIn,
+  onOpenAuth,
   onSelectDayAndOpenPlan,
   onStartWorkout,
   onMarkNextWater,
@@ -130,6 +136,22 @@ export function OverviewView({
   onOpenProfile,
   onNotify,
 }: OverviewViewProps) {
+  const [cloudBannerDismissed, setCloudBannerDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("calisflow_cloud_nudge_dismissed_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissCloudNudge = () => {
+    setCloudBannerDismissed(true);
+    try {
+      window.localStorage.setItem("calisflow_cloud_nudge_dismissed_v1", "1");
+    } catch {
+      // Ignore storage errors
+    }
+  };
   const activeDay = weeklyPlan[selectedDayIndex] ?? weeklyPlan[0];
   const activeDayCompleted = activeDay
     ? progress.completedSessions.includes(`W${selectedWeek}-D${activeDay.dayNumber}`)
@@ -194,7 +216,9 @@ export function OverviewView({
             Resumen diario · {goalLabel}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-ink leading-tight mt-0.5">
-            Tu panel de calistenia en casa
+            {profile.displayName
+              ? `Hola, ${profile.displayName}`
+              : "Tu panel de calistenia en casa"}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -219,6 +243,43 @@ export function OverviewView({
           </button>
         </div>
       </div>
+
+      {/* Invitación suave para guardar progreso en la nube (solo si no tiene cuenta) */}
+      {!isCloudSignedIn && !cloudBannerDismissed && (
+        <div className="rounded-2xl bg-surface border border-border-subtle px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-kinetic-soft border border-kinetic-border text-kinetic flex items-center justify-center shrink-0">
+              <Cloud className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-ink">
+                Tu progreso solo está guardado en este dispositivo
+              </div>
+              <div className="text-xs text-ink-muted">
+                Crea una cuenta gratis en 15 segundos para respaldar tu plan, agua y rachas en la nube.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenAuth("signup")}
+              className="min-h-[38px] px-3.5 rounded-xl bg-ink hover:bg-obsidian-card text-volt font-bold text-xs cursor-pointer transition-colors"
+            >
+              Crear cuenta gratis
+            </button>
+            <button
+              type="button"
+              onClick={dismissCloudNudge}
+              aria-label="Ocultar aviso de cuenta"
+              className="min-w-[36px] min-h-[36px] rounded-xl bg-canvas hover:bg-surface-muted text-ink-muted flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* BLOQUE 1: Pulso de hoy (3 tarjetas clave arriba del pliegue) */}
       <section aria-label="Resumen de hoy" className="grid grid-cols-1 lg:grid-cols-12 gap-4">

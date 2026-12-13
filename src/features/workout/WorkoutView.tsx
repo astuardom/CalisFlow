@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  Cloud,
   Home,
   Mic,
   MicOff,
@@ -50,6 +51,8 @@ interface WorkoutViewProps {
     meta: { dayTitle: string; durationSeconds: number; totalBlocks: number }
   ) => { streak: number; historyId: string; intensityOffset: number };
   onSubmitRpe: (historyId: string, rpe: RpeFeedback) => number;
+  isCloudSignedIn?: boolean;
+  onOpenAuth?: () => void;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -180,6 +183,8 @@ export function WorkoutView({
   onExit,
   onCompleteSession,
   onSubmitRpe,
+  isCloudSignedIn = false,
+  onOpenAuth,
 }: WorkoutViewProps) {
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [summary, setSummary] = useState<WorkoutSummary | null>(null);
@@ -341,6 +346,17 @@ export function WorkoutView({
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             <span>Volver a mi plan</span>
           </button>
+
+          {!isCloudSignedIn && onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="w-full min-h-[46px] mt-2.5 rounded-2xl bg-obsidian border border-obsidian-border hover:border-volt text-canvas text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <Cloud className="w-4 h-4 text-volt" aria-hidden="true" />
+              <span>Guardar mi racha y progreso en la nube (gratis)</span>
+            </button>
+          )}
         </div>
       </div>
     );

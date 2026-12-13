@@ -14,7 +14,11 @@ export interface UseCloudSyncResult {
   errorMessage: string | null;
   signInWithMagicLink: (email: string) => Promise<{ ok: boolean; message: string }>;
   signInWithPassword: (email: string, password: string) => Promise<{ ok: boolean; message: string }>;
-  signUpWithPassword: (email: string, password: string) => Promise<{ ok: boolean; message: string }>;
+  signUpWithPassword: (
+    email: string,
+    password: string,
+    displayName?: string
+  ) => Promise<{ ok: boolean; message: string }>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<boolean>;
 }
@@ -163,22 +167,29 @@ export function useCloudSync(
     return { ok: true, message: "Sesión iniciada. Sincronizando tu progreso..." };
   }, []);
 
-  const signUpWithPassword = useCallback(async (email: string, password: string) => {
-    const client = getSupabaseClient();
-    if (!client) {
-      return { ok: false, message: "Supabase no está configurado en este entorno." };
-    }
-    const { error } = await client.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { emailRedirectTo: window.location.origin },
-    });
-    if (error) return { ok: false, message: error.message };
-    return {
-      ok: true,
-      message: "Cuenta creada. Si tu proyecto requiere confirmación, revisa tu correo.",
-    };
-  }, []);
+  const signUpWithPassword = useCallback(
+    async (email: string, password: string, displayName?: string) => {
+      const client = getSupabaseClient();
+      if (!client) {
+        return { ok: false, message: "Supabase no está configurado en este entorno." };
+      }
+      const cleanName = displayName?.trim().slice(0, 40);
+      const { error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: cleanName ? { display_name: cleanName } : undefined,
+        },
+      });
+      if (error) return { ok: false, message: error.message };
+      return {
+        ok: true,
+        message: "Cuenta creada. Si tu proyecto pide confirmación, revisa tu correo.",
+      };
+    },
+    []
+  );
 
   const signOut = useCallback(async () => {
     const client = getSupabaseClient();
