@@ -21,6 +21,8 @@ export function ExerciseDetailModal({
 }: ExerciseDetailModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!exercise) return;
@@ -31,7 +33,7 @@ export function ExerciseDetailModal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -41,7 +43,7 @@ export function ExerciseDetailModal({
       document.body.style.overflow = originalOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [exercise, onClose]);
+  }, [exercise]);
 
   if (!exercise) return null;
 

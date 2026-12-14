@@ -42,26 +42,39 @@ export function AuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const wasOpenRef = useRef(false);
 
+  onCloseRef.current = onClose;
+
+  // Initialize form state ONLY on open transition (false -> true) so parent re-renders
+  // (e.g. hydration clock ticks, toast updates, or displayName saves) never reset user input or tab
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setTab(initialTab);
+      setName(currentDisplayName);
+      setFeedback(null);
+    }
+    wasOpenRef.current = isOpen;
+  }, [currentDisplayName, initialTab, isOpen]);
+
+  // Body scroll lock, initial focus & Escape listener scoped strictly to isOpen
   useEffect(() => {
     if (!isOpen) return;
-    setTab(initialTab);
-    setName(currentDisplayName);
-    setFeedback(null);
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeBtnRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [currentDisplayName, initialTab, isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -263,7 +276,7 @@ export function AuthModal({
                     setFeedback(null);
                   }}
                   className={`min-h-[38px] rounded-xl cursor-pointer transition-colors ${
-                    tab === item.id ? "bg-ink text-volt shadow-xs" : "text-ink-muted hover:text-ink"
+                    tab === item.id ? "bg-kinetic text-white shadow-xs" : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   {item.label}

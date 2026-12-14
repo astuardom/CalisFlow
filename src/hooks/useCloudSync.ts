@@ -16,7 +16,11 @@ export const MIN_PASSWORD_LENGTH = 8;
 
 function mapAuthErrorToSpanish(rawMessage: string | undefined, mode: "login" | "signup" | "magic"): string {
   const msg = (rawMessage ?? "").toLowerCase();
-  if (msg.includes("rate limit") || msg.includes("too many requests")) {
+  if (
+    msg.includes("rate limit") ||
+    msg.includes("too many requests") ||
+    msg.includes("security purposes")
+  ) {
     return "Demasiados intentos seguidos. Espera un minuto y vuelve a intentar.";
   }
   if (msg.includes("invalid email") || msg.includes("unable to validate email")) {
@@ -28,6 +32,9 @@ function mapAuthErrorToSpanish(rawMessage: string | undefined, mode: "login" | "
   if (mode === "signup") {
     if (msg.includes("already registered") || msg.includes("already exists")) {
       return "Ese correo ya tiene cuenta. Prueba en la pestaña Iniciar sesión.";
+    }
+    if (msg.includes("signups not allowed") || msg.includes("signup is disabled")) {
+      return "El registro con correo está desactivado en este proyecto Supabase.";
     }
     if (msg.includes("password")) {
       return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
@@ -248,7 +255,7 @@ export function useCloudSync(
         };
       }
       const cleanName = displayName?.trim().slice(0, 40);
-      const { error } = await client.auth.signUp({
+      const { data, error } = await client.auth.signUp({
         email: cleanEmail,
         password,
         options: {
@@ -257,9 +264,23 @@ export function useCloudSync(
         },
       });
       if (error) return { ok: false, message: mapAuthErrorToSpanish(error.message, "signup") };
+      if (data.session) {
+        return {
+          ok: true,
+          message: "¡Cuenta creada y sesión iniciada! Sincronizando tu progreso...",
+        };
+      }
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return {
+          ok: true,
+          message:
+            "Revisa tu correo para confirmar tu cuenta. Si ya te registraste antes, entra en Iniciar sesión.",
+        };
+      }
       return {
         ok: true,
-        message: "Cuenta creada. Si tu proyecto pide confirmación, revisa tu correo.",
+        message:
+          "¡Cuenta creada! Revisa tu bandeja de entrada (y spam) para confirmar tu correo.",
       };
     },
     []

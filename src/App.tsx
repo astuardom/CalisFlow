@@ -66,6 +66,14 @@ function CalisFlowApp() {
     setAuthModalOpen(true);
   }, []);
 
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
+  const closeDetailModal = useCallback(() => setDetailExercise(null), []);
+  const closeSwapModal = useCallback(() => setSwapTarget(null), []);
+  const handleSaveDisplayName = useCallback(
+    (nextName: string) => app.updateProfileField("displayName", nextName),
+    [app]
+  );
+
   // Hydrate displayName from Supabase user metadata when logging in on a new device
   useEffect(() => {
     const metaName = cloud.user?.user_metadata?.display_name;
@@ -455,14 +463,14 @@ function CalisFlowApp() {
         exercise={detailExercise}
         equipment={app.profile.equipment}
         injuries={app.profile.injuries}
-        onClose={() => setDetailExercise(null)}
+        onClose={closeDetailModal}
       />
 
       <SwapExerciseModal
         currentExercise={swapTarget?.exercise ?? null}
         candidates={swapCandidates}
         onSelect={handleConfirmSwap}
-        onClose={() => setSwapTarget(null)}
+        onClose={closeSwapModal}
       />
 
       <AuthModal
@@ -470,8 +478,8 @@ function CalisFlowApp() {
         initialTab={authModalTab}
         currentDisplayName={app.profile.displayName}
         cloud={cloud}
-        onSaveDisplayName={(nextName) => app.updateProfileField("displayName", nextName)}
-        onClose={() => setAuthModalOpen(false)}
+        onSaveDisplayName={handleSaveDisplayName}
+        onClose={closeAuthModal}
         onNotify={toast.showToast}
       />
 

@@ -18,6 +18,8 @@ export function SwapExerciseModal({
   onClose,
 }: SwapExerciseModalProps) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!currentExercise) return;
@@ -26,14 +28,14 @@ export function SwapExerciseModal({
     closeRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [currentExercise, onClose]);
+  }, [currentExercise]);
 
   if (!currentExercise) return null;
 
