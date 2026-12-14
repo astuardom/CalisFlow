@@ -23,7 +23,7 @@ function mapAuthErrorToSpanish(rawMessage: string | undefined, mode: "login" | "
     return "Ingresa un correo electrónico válido.";
   }
   if (mode === "login") {
-    return "No pudimos iniciar sesión. Verifica tu correo y contraseña.";
+    return "No pudimos iniciar sesión. Verifica tu correo, contraseña o si falta confirmar tu cuenta por email.";
   }
   if (mode === "signup") {
     if (msg.includes("already registered") || msg.includes("already exists")) {
