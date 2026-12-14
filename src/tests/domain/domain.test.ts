@@ -59,9 +59,10 @@ describe("profileRules", () => {
     expect(toggleInjuryOption(["knees"], "knees")).toEqual(["none"]);
   });
 
-  it("keeps 'floor' mutually exclusive with extra home equipment", () => {
-    expect(toggleEquipmentOption(["floor"], "chair")).toEqual(["chair"]);
-    expect(toggleEquipmentOption(["chair", "wall"], "floor")).toEqual(["floor"]);
+  it("allows multi-selecting floor together with any combination of home equipment", () => {
+    expect(toggleEquipmentOption(["floor"], "chair")).toEqual(["floor", "chair"]);
+    expect(toggleEquipmentOption(["floor", "chair"], "wall")).toEqual(["floor", "chair", "wall"]);
+    expect(toggleEquipmentOption(["floor", "chair", "wall"], "floor")).toEqual(["chair", "wall"]);
     expect(toggleEquipmentOption(["chair"], "chair")).toEqual(["floor"]);
   });
 

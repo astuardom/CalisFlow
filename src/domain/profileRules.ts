@@ -38,11 +38,9 @@ export function toggleEquipmentOption(
   current: EquipmentType[],
   value: EquipmentType
 ): EquipmentType[] {
-  if (value === "floor") return ["floor"];
-  const withoutFloor = current.filter((item) => item !== "floor");
-  const next = withoutFloor.includes(value)
-    ? withoutFloor.filter((item) => item !== value)
-    : [...withoutFloor, value];
+  const next = current.includes(value)
+    ? current.filter((item) => item !== value)
+    : [...current, value];
   return next.length > 0 ? next : ["floor"];
 }
 

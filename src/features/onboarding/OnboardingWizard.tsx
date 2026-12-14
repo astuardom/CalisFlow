@@ -445,9 +445,16 @@ export function OnboardingWizard({
 
         {step === 6 && (
           <div>
-            <h1 className="text-2xl font-extrabold text-ink">¿Qué tienes disponible en casa?</h1>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h1 className="text-2xl font-extrabold text-ink">¿Qué tienes disponible en casa?</h1>
+              <span className="font-telemetry text-xs font-bold px-2.5 py-1 rounded-full bg-kinetic-soft border border-kinetic-border text-kinetic">
+                {profile.equipment.length}{" "}
+                {profile.equipment.length === 1 ? "seleccionada" : "seleccionadas"}
+              </span>
+            </div>
             <p className="text-sm text-ink-muted mt-1 mb-4">
-              Solo mostraremos ejercicios compatibles con lo que elijas (cero máquinas).
+              Puedes seleccionar varias opciones a la vez. Adaptaremos tu plan a todo lo que marques
+              (cero máquinas).
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6">

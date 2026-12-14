@@ -81,7 +81,7 @@ export const INJURY_OPTIONS: Array<{ id: InjuryType; label: string; sub: string 
 ];
 
 export const EQUIPMENT_OPTIONS: Array<{ id: EquipmentType; label: string; sub: string }> = [
-  { id: "floor", label: "Solo suelo / colchoneta", sub: "Cero objetos extra, 100% libre" },
+  { id: "floor", label: "Suelo / colchoneta", sub: "Ejercicios libres sin objetos extra" },
   { id: "chair", label: "Silla firme o sofá", sub: "Fondos, búlgaras y flexiones inclinadas" },
   { id: "wall", label: "Pared despejada", sub: "Sentadilla isométrica y control vertical" },
   { id: "towel_backpack", label: "Toalla o mochila con peso", sub: "Deslizamientos en piso y lastre" },
