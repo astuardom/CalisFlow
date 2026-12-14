@@ -8,7 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import type { UseCloudSyncResult } from "../../hooks/useCloudSync";
+import { MIN_PASSWORD_LENGTH, type UseCloudSyncResult } from "../../hooks/useCloudSync";
 
 interface CloudSyncCardProps {
   cloud: UseCloudSyncResult;
@@ -33,11 +33,19 @@ export function CloudSyncCard({ cloud, onNotify }: CloudSyncCardProps) {
               Sincronización en la nube (Supabase)
             </h2>
             <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-              CalisFlow está funcionando en modo 100% local/offline. Para activar sincronización
-              multi-dispositivo, agrega <code className="font-telemetry">VITE_SUPABASE_URL</code> y{" "}
-              <code className="font-telemetry">VITE_SUPABASE_ANON_KEY</code> en tus variables de
-              entorno de Vercel (o <code className="font-telemetry">.env.local</code>) y ejecuta{" "}
-              <code className="font-telemetry">supabase/schema.sql</code>.
+              {import.meta.env.DEV ? (
+                <>
+                  CalisFlow está funcionando en modo local. Para activar sincronización en
+                  desarrollo, agrega <code className="font-telemetry">VITE_SUPABASE_URL</code> y{" "}
+                  <code className="font-telemetry">VITE_SUPABASE_ANON_KEY</code> en{" "}
+                  <code className="font-telemetry">.env.local</code>.
+                </>
+              ) : (
+                <>
+                  CalisFlow está funcionando en modo local/offline. Tus datos siguen guardándose de
+                  forma segura en este dispositivo y puedes exportarlos como respaldo JSON.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -99,7 +107,7 @@ export function CloudSyncCard({ cloud, onNotify }: CloudSyncCardProps) {
               type="button"
               onClick={async () => {
                 await cloud.signOut();
-                onNotify("Sesión cerrada. Tus datos siguen guardados localmente.");
+                onNotify("Sesión cerrada y datos locales limpiados de este dispositivo.");
               }}
               className="min-h-[40px] px-3.5 rounded-xl bg-canvas border border-border-subtle hover:border-kinetic text-xs font-bold text-ink-muted hover:text-kinetic inline-flex items-center gap-1.5 cursor-pointer"
             >
@@ -114,8 +122,12 @@ export function CloudSyncCard({ cloud, onNotify }: CloudSyncCardProps) {
 
   const handleSubmit = async (event: FormEvent, isRegister: boolean = false) => {
     event.preventDefault();
-    if (!email.trim()) {
-      onNotify("Ingresa tu correo electrónico.");
+    if (!email.trim() || !email.includes("@")) {
+      onNotify("Ingresa un correo electrónico válido.");
+      return;
+    }
+    if (authMode === "password" && password.length < MIN_PASSWORD_LENGTH) {
+      onNotify(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
       return;
     }
     setSubmitting(true);
@@ -196,8 +208,8 @@ export function CloudSyncCard({ cloud, onNotify }: CloudSyncCardProps) {
               id="cloud-password"
               type="password"
               required
-              minLength={6}
-              placeholder="Contraseña (mín. 6 caracteres)"
+              minLength={MIN_PASSWORD_LENGTH}
+              placeholder={`Contraseña (mín. ${MIN_PASSWORD_LENGTH} caracteres)`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full min-h-[44px] px-3.5 rounded-xl border border-border-subtle bg-canvas text-sm text-ink"

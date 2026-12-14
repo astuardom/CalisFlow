@@ -50,6 +50,7 @@ export function ExerciseGif({ exercise, className = "", compact = false }: Exerc
     <img
       src={currentSrc}
       alt={`Demostración técnica de ${exercise.name}`}
+      crossOrigin="anonymous"
       loading="lazy"
       decoding="async"
       onError={() => setCandidateIdx((prev) => prev + 1)}

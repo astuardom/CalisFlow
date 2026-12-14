@@ -1,6 +1,9 @@
 import type { PersistedStateV4 } from "../domain/types";
 import { sanitizePersistedEnvelope } from "./storage";
 
+export const MAX_BACKUP_BYTES = 256 * 1024;
+const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function exportStateAsJson(state: PersistedStateV4): string {
   return JSON.stringify(
     {
@@ -26,13 +29,24 @@ export function downloadStateBackup(state: PersistedStateV4): void {
   URL.revokeObjectURL(url);
 }
 
+// Parse JSON backups with strict size cap and prototype-pollution key filtering
 export function parseImportedBackup(rawText: string): PersistedStateV4 | null {
+  if (!rawText || rawText.length > MAX_BACKUP_BYTES) {
+    return null;
+  }
+
   try {
-    const parsed = JSON.parse(rawText) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object" || !parsed.profile) {
+    const parsed: unknown = JSON.parse(rawText, (key, value) =>
+      FORBIDDEN_JSON_KEYS.has(key) ? undefined : value
+    );
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;
     }
-    return sanitizePersistedEnvelope(parsed);
+    const obj = parsed as Record<string, unknown>;
+    if (!obj.profile || typeof obj.profile !== "object" || Array.isArray(obj.profile)) {
+      return null;
+    }
+    return sanitizePersistedEnvelope(obj);
   } catch {
     return null;
   }

@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PersistedStateV4 } from "../domain/types";
-import { sanitizePersistedEnvelope } from "./storage";
+import { createInitialPersistedState, sanitizePersistedEnvelope } from "./storage";
 
 const TABLE_NAME = "calisflow_user_state";
+const OWNER_STORAGE_KEY = "calisflow_state_owner_v1";
 
 interface CloudStateRow {
   user_id: string;
@@ -12,10 +13,48 @@ interface CloudStateRow {
   updated_at: string;
 }
 
+export function getLocalStateOwnerId(
+  storage: Pick<Storage, "getItem"> = window.localStorage
+): string | null {
+  try {
+    const val = storage.getItem(OWNER_STORAGE_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalStateOwnerId(
+  userId: string | null,
+  storage: Pick<Storage, "setItem" | "removeItem"> = window.localStorage
+): void {
+  try {
+    if (userId) {
+      storage.setItem(OWNER_STORAGE_KEY, userId);
+    } else {
+      storage.removeItem(OWNER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function resolveCloudStateConflict(
   local: PersistedStateV4,
-  remote: PersistedStateV4 | null
-): { winner: "local" | "remote"; state: PersistedStateV4 } {
+  remote: PersistedStateV4 | null,
+  options?: { localOwnerUserId?: string | null; targetUserId?: string | null }
+): { winner: "local" | "remote" | "reset"; state: PersistedStateV4 } {
+  const localOwner = options?.localOwnerUserId ?? null;
+  const targetUser = options?.targetUserId ?? null;
+
+  // Prevent cross-account data leakage/overwrite when switching accounts on a shared device
+  if (localOwner && targetUser && localOwner !== targetUser) {
+    if (remote) {
+      return { winner: "remote", state: remote };
+    }
+    return { winner: "reset", state: createInitialPersistedState() };
+  }
+
   if (!remote) {
     return { winner: "local", state: local };
   }

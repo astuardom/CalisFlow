@@ -8,6 +8,15 @@ const WEEKLY_SCHEDULES: Record<number, string[]> = {
   6: ["MO", "TU", "WE", "TH", "FR", "SA"],
 };
 
+// RFC 5545 text escaping & CRLF stripping to prevent iCalendar property injection
+export function escapeIcsText(value: string): string {
+  return value
+    .replace(/[\r\n\x00-\x1f\x7f]/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+}
+
 function formatIcsUtc(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
@@ -17,17 +26,23 @@ function formatIcsUtc(date: Date): string {
 }
 
 export function buildCalendarIcsContent(profile: UserProfile, startHour: number = 19): string {
+  const safeHour = Math.max(0, Math.min(23, Math.round(Number(startHour) || 19)));
   const byDays = WEEKLY_SCHEDULES[profile.daysPerWeek] ?? WEEKLY_SCHEDULES[4];
   const now = new Date();
   const start = new Date(
     now.getFullYear(),
     now.getMonth(),
     now.getDate() + 1,
-    startHour,
+    safeHour,
     0,
     0
   );
   const end = new Date(start.getTime() + profile.sessionMinutes * 60_000);
+
+  const summary = escapeIcsText("Entrenamiento CalisFlow en Casa");
+  const description = escapeIcsText(
+    `Sesión guiada de calistenia (${profile.sessionMinutes} min · modo ${profile.trainingStyle}). Abre CalisFlow para entrenar con temporizador manos libres.`
+  );
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -41,8 +56,8 @@ export function buildCalendarIcsContent(profile: UserProfile, startHour: number 
     `DTSTART:${formatIcsUtc(start)}`,
     `DTEND:${formatIcsUtc(end)}`,
     `RRULE:FREQ=WEEKLY;COUNT=${profile.daysPerWeek * 4};BYDAY=${byDays.join(",")}`,
-    "SUMMARY:Entrenamiento CalisFlow en Casa",
-    `DESCRIPTION:Sesión guiada de calistenia (${profile.sessionMinutes} min · modo ${profile.trainingStyle}). Abre CalisFlow para entrenar con temporizador manos libres.`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ];
@@ -75,6 +90,10 @@ export function buildHydrationIcsContent(settings: HydrationSettings): string {
     const minutes = slot.minuteOfDay % 60;
     const start = new Date(baseYear, baseMonth, baseDay, hours, minutes, 0);
     const end = new Date(start.getTime() + 5 * 60_000);
+    const summary = escapeIcsText(`Tomar ${slot.amountMl} cc de agua (CalisFlow)`);
+    const desc = escapeIcsText(
+      `Tienes que tomar ${slot.amountMl} cc de agua ahora. Meta diaria: ${formatLiters(settings.dailyGoalMl)}.`
+    );
 
     return [
       "BEGIN:VEVENT",
@@ -83,12 +102,12 @@ export function buildHydrationIcsContent(settings: HydrationSettings): string {
       `DTSTART:${formatIcsUtc(start)}`,
       `DTEND:${formatIcsUtc(end)}`,
       "RRULE:FREQ=DAILY;COUNT=30",
-      `SUMMARY:Tomar ${slot.amountMl} cc de agua (CalisFlow)`,
-      `DESCRIPTION:Tienes que tomar ${slot.amountMl} cc de agua ahora. Meta diaria: ${formatLiters(settings.dailyGoalMl)}.`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${desc}`,
       "BEGIN:VALARM",
       "TRIGGER:-PT0M",
       "ACTION:DISPLAY",
-      `DESCRIPTION:Tienes que tomar ${slot.amountMl} cc de agua ahora`,
+      `DESCRIPTION:${escapeIcsText(`Tienes que tomar ${slot.amountMl} cc de agua ahora`)}`,
       "END:VALARM",
       "END:VEVENT",
     ];

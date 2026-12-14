@@ -43,7 +43,11 @@ function CalisFlowApp() {
   const hydrationReminders = useHydrationReminders(app.hydration, (enabled) =>
     app.updateHydrationSettings({ notificationsEnabled: enabled })
   );
-  const cloud = useCloudSync(app.persistedState, app.applyCloudState);
+  const cloud = useCloudSync(
+    app.persistedState,
+    app.applyCloudState,
+    app.clearLocalStateOnSignOut
+  );
   const { biometrics, filteredPool, weeklyPlan } = useWeeklyPlan(
     catalog.exercises,
     app.profile,

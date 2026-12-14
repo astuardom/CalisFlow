@@ -33,7 +33,12 @@ import type {
   UserProfile,
   WorkoutProgress,
 } from "../domain/types";
-import { loadPersistedState, savePersistedState } from "../services/storage";
+import {
+  clearPersistedState,
+  createInitialPersistedState,
+  loadPersistedState,
+  savePersistedState,
+} from "../services/storage";
 
 interface CompleteWorkoutMeta {
   dayTitle: string;
@@ -76,6 +81,7 @@ interface AppStateContextValue {
   toggleSkill: (skillId: string) => boolean;
   importStateBackup: (imported: PersistedStateV4) => void;
   applyCloudState: (remote: PersistedStateV4) => void;
+  clearLocalStateOnSignOut: () => void;
   updateHydrationSettings: (patch: Partial<HydrationSettings>) => void;
   toggleHydrationSlot: (slotId: string) => void;
   markNextHydrationDone: () => HydrationSlot | null;
@@ -325,10 +331,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const applyCloudState = useCallback((remote: PersistedStateV4) => {
     setPersisted(remote);
-    savePersistedState(remote);
     if (remote.onboardingCompleted) {
+      savePersistedState(remote);
       setViewState((curr) => (curr === "landing" ? "overview" : curr));
+    } else {
+      clearPersistedState();
+      setViewState("landing");
     }
+  }, []);
+
+  const clearLocalStateOnSignOut = useCallback(() => {
+    clearPersistedState();
+    setPersisted(createInitialPersistedState());
+    setSelectedWeek(1);
+    setSelectedDayIndex(0);
+    setViewState("landing");
   }, []);
 
   const updateHydrationSettings = useCallback((patch: Partial<HydrationSettings>) => {
@@ -406,6 +423,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleSkill,
       importStateBackup,
       applyCloudState,
+      clearLocalStateOnSignOut,
       updateHydrationSettings,
       toggleHydrationSlot,
       markNextHydrationDone,
@@ -436,6 +454,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleSkill,
       importStateBackup,
       applyCloudState,
+      clearLocalStateOnSignOut,
       updateHydrationSettings,
       toggleHydrationSlot,
       markNextHydrationDone,

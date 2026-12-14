@@ -106,6 +106,7 @@ export function WorkoutMediaStage({
         <img
           src={currentSrc}
           alt={`Demostración técnica de ${exercise.name}`}
+          crossOrigin="anonymous"
           decoding="async"
           onError={() => setCandidateIdx((prev) => prev + 1)}
           className="max-h-44 sm:max-h-52 md:max-h-72 w-auto object-contain"

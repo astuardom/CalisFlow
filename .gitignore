@@ -7,4 +7,9 @@ coverage
 .env
 .env.*
 !.env.example
+.envrc
+.vercel
+.supabase/
+*.pem
+*.key
 .agents/

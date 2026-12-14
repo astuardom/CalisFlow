@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   Cloud,
   CloudOff,
@@ -11,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { UseCloudSyncResult } from "../../hooks/useCloudSync";
+import { MIN_PASSWORD_LENGTH, type UseCloudSyncResult } from "../../hooks/useCloudSync";
 
 export type AuthModalInitialTab = "signup" | "login" | "magic";
 
@@ -76,12 +77,12 @@ export function AuthModal({
     try {
       const cleanName = name.trim();
       if (tab === "signup") {
-        if (cleanName) {
-          onSaveDisplayName(cleanName);
-        }
         const res = await cloud.signUpWithPassword(email, password, cleanName || undefined);
         setFeedback({ ok: res.ok, text: res.message });
         if (res.ok) {
+          if (cleanName) {
+            onSaveDisplayName(cleanName);
+          }
           onNotify(res.message);
         }
       } else if (tab === "login") {
@@ -151,11 +152,21 @@ export function AuthModal({
             <div className="p-4 rounded-2xl bg-canvas border border-border-subtle flex items-start gap-3">
               <CloudOff className="w-5 h-5 text-ink-muted shrink-0 mt-0.5" aria-hidden="true" />
               <div className="text-xs text-ink-muted leading-relaxed">
-                <strong className="text-ink block mb-1">Modo local activo en este entorno</strong>
-                Tus rutinas, hidratación y rachas ya se guardan localmente. Para activar cuentas en
-                la nube, configura <code className="font-telemetry">VITE_SUPABASE_URL</code> y{" "}
-                <code className="font-telemetry">VITE_SUPABASE_ANON_KEY</code> en Vercel (o{" "}
-                <code className="font-telemetry">.env.local</code>).
+                <strong className="text-ink block mb-1">Modo local activo</strong>
+                {import.meta.env.DEV ? (
+                  <>
+                    Tus rutinas, hidratación y rachas ya se guardan localmente. Para activar cuentas
+                    en la nube en desarrollo, configura{" "}
+                    <code className="font-telemetry">VITE_SUPABASE_URL</code> y{" "}
+                    <code className="font-telemetry">VITE_SUPABASE_ANON_KEY</code> en{" "}
+                    <code className="font-telemetry">.env.local</code>.
+                  </>
+                ) : (
+                  <>
+                    La sincronización en la nube no está disponible temporalmente. Tus rutinas,
+                    hidratación y rachas siguen guardándose de forma segura en este dispositivo.
+                  </>
+                )}
               </div>
             </div>
             <button
@@ -171,14 +182,19 @@ export function AuthModal({
             <div className="p-4 rounded-2xl bg-recovery-soft border border-recovery-border space-y-1.5">
               <div className="text-xs font-semibold text-recovery">Sesión conectada</div>
               <div className="font-bold text-sm text-ink break-all">{cloud.user.email}</div>
-              <div className="text-xs font-semibold text-recovery inline-flex items-center gap-1.5">
+              <div className="text-xs font-semibold inline-flex items-center gap-1.5">
                 {cloud.status === "syncing" ? (
-                  <>
+                  <span className="text-kinetic inline-flex items-center gap-1.5">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     <span>Sincronizando...</span>
-                  </>
+                  </span>
+                ) : cloud.status === "error" ? (
+                  <span className="text-caution inline-flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{cloud.errorMessage ?? "Error al sincronizar. Intenta de nuevo."}</span>
+                  </span>
                 ) : (
-                  <>
+                  <span className="text-recovery inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
                       Progreso respaldado{" "}
@@ -189,7 +205,7 @@ export function AuthModal({
                           })})`
                         : ""}
                     </span>
-                  </>
+                  </span>
                 )}
               </div>
             </div>
@@ -213,7 +229,7 @@ export function AuthModal({
                 type="button"
                 onClick={async () => {
                   await cloud.signOut();
-                  onNotify("Sesión cerrada. Tu progreso sigue guardado en este dispositivo.");
+                  onNotify("Sesión cerrada y datos locales limpiados de este dispositivo.");
                   onClose();
                 }}
                 className="min-h-[46px] px-4 rounded-2xl bg-canvas border border-border-subtle hover:border-kinetic text-ink hover:text-kinetic font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -299,9 +315,9 @@ export function AuthModal({
                     id="auth-password"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={MIN_PASSWORD_LENGTH}
                     autoComplete={tab === "signup" ? "new-password" : "current-password"}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full min-h-[46px] px-3.5 rounded-xl border border-border-subtle bg-canvas text-sm text-ink"

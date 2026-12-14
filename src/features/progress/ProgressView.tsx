@@ -13,7 +13,11 @@ import { CloudSyncCard } from "../../components/ui/CloudSyncCard";
 import { toLocalIsoDate } from "../../domain/progressRules";
 import type { PersistedStateV4, RpeFeedback, UserProfile, WorkoutProgress } from "../../domain/types";
 import type { UseCloudSyncResult } from "../../hooks/useCloudSync";
-import { downloadStateBackup, parseImportedBackup } from "../../services/backup";
+import {
+  downloadStateBackup,
+  MAX_BACKUP_BYTES,
+  parseImportedBackup,
+} from "../../services/backup";
 import { downloadCalendarIcs } from "../../services/calendarExport";
 
 interface ProgressViewProps {
@@ -168,6 +172,11 @@ export function ProgressView({
   const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      onNotify("El archivo es demasiado grande (máximo 256 KB).");
+      event.target.value = "";
+      return;
+    }
     try {
       const text = await file.text();
       const restored = parseImportedBackup(text);

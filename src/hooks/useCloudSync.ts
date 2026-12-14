@@ -1,10 +1,41 @@
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PersistedStateV4 } from "../domain/types";
-import { fetchCloudState, pushCloudState, resolveCloudStateConflict } from "../services/cloudSync";
+import {
+  fetchCloudState,
+  getLocalStateOwnerId,
+  pushCloudState,
+  resolveCloudStateConflict,
+  setLocalStateOwnerId,
+} from "../services/cloudSync";
 import { getSupabaseClient, isSupabaseConfigured } from "../services/supabaseClient";
 
 export type CloudSyncStatus = "idle" | "syncing" | "synced" | "error";
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+function mapAuthErrorToSpanish(rawMessage: string | undefined, mode: "login" | "signup" | "magic"): string {
+  const msg = (rawMessage ?? "").toLowerCase();
+  if (msg.includes("rate limit") || msg.includes("too many requests")) {
+    return "Demasiados intentos seguidos. Espera un minuto y vuelve a intentar.";
+  }
+  if (msg.includes("invalid email") || msg.includes("unable to validate email")) {
+    return "Ingresa un correo electrónico válido.";
+  }
+  if (mode === "login") {
+    return "No pudimos iniciar sesión. Verifica tu correo y contraseña.";
+  }
+  if (mode === "signup") {
+    if (msg.includes("already registered") || msg.includes("already exists")) {
+      return "Ese correo ya tiene cuenta. Prueba en la pestaña Iniciar sesión.";
+    }
+    if (msg.includes("password")) {
+      return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+    }
+    return "No se pudo crear la cuenta en este momento. Intenta de nuevo.";
+  }
+  return "No se pudo enviar el enlace de acceso. Intenta nuevamente en unos segundos.";
+}
 
 export interface UseCloudSyncResult {
   isConfigured: boolean;
@@ -25,7 +56,8 @@ export interface UseCloudSyncResult {
 
 export function useCloudSync(
   localState: PersistedStateV4,
-  onApplyRemoteState: (remote: PersistedStateV4) => void
+  onApplyRemoteState: (remote: PersistedStateV4) => void,
+  onSignOutClearLocal: () => void
 ): UseCloudSyncResult {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<CloudSyncStatus>("idle");
@@ -34,11 +66,14 @@ export function useCloudSync(
 
   const localStateRef = useRef(localState);
   localStateRef.current = localState;
-  const applyingRemoteRef = useRef(false);
-  const initialSyncedUserRef = useRef<string | null>(null);
+
+  // Prevents auto-push before initial remote fetch completes & cancels stale in-flight requests
+  const syncedUserIdRef = useRef<string | null>(null);
+  const lastRemoteAppliedUpdatedAtRef = useRef<string | null>(null);
+  const syncEpochRef = useRef(0);
 
   const syncForUser = useCallback(
-    async (targetUser: User): Promise<boolean> => {
+    async (targetUser: User, epochAtStart: number): Promise<boolean> => {
       const client = getSupabaseClient();
       if (!client) return false;
       if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -49,60 +84,68 @@ export function useCloudSync(
       setErrorMessage(null);
       try {
         const remote = await fetchCloudState(client, targetUser.id);
-        const resolution = resolveCloudStateConflict(localStateRef.current, remote);
+        if (syncEpochRef.current !== epochAtStart) {
+          return false;
+        }
 
-        if (resolution.winner === "remote") {
-          applyingRemoteRef.current = true;
+        const localOwnerUserId = getLocalStateOwnerId();
+        const resolution = resolveCloudStateConflict(localStateRef.current, remote, {
+          localOwnerUserId,
+          targetUserId: targetUser.id,
+        });
+
+        setLocalStateOwnerId(targetUser.id);
+        syncedUserIdRef.current = targetUser.id;
+
+        if (resolution.winner === "remote" || resolution.winner === "reset") {
+          lastRemoteAppliedUpdatedAtRef.current = resolution.state.updatedAt;
           onApplyRemoteState(resolution.state);
-          window.setTimeout(() => {
-            applyingRemoteRef.current = false;
-          }, 500);
         } else if (localStateRef.current.onboardingCompleted) {
           await pushCloudState(client, targetUser.id, localStateRef.current);
+          if (syncEpochRef.current !== epochAtStart) {
+            return false;
+          }
         }
 
         setStatus("synced");
         setLastSyncedAt(new Date().toISOString());
         return true;
-      } catch (err) {
+      } catch {
+        if (syncEpochRef.current !== epochAtStart) {
+          return false;
+        }
         setStatus("error");
-        setErrorMessage(
-          err instanceof Error ? err.message : "No se pudo sincronizar con Supabase."
-        );
+        setErrorMessage("No se pudo sincronizar con la nube. Tus datos siguen seguros en este dispositivo.");
         return false;
       }
     },
     [onApplyRemoteState]
   );
 
-  // Listen to Supabase Auth session
+  // Single auth subscription (Supabase JS v2 emits INITIAL_SESSION) to avoid duplicate initial syncs
   useEffect(() => {
     const client = getSupabaseClient();
     if (!client) return;
 
     let active = true;
-    void client.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      const nextUser = data.session?.user ?? null;
-      setUser(nextUser);
-      if (nextUser && initialSyncedUserRef.current !== nextUser.id) {
-        initialSyncedUserRef.current = nextUser.id;
-        void syncForUser(nextUser);
-      }
-    });
-
     const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       const nextUser = session?.user ?? null;
-      setUser(nextUser);
-      if (nextUser && initialSyncedUserRef.current !== nextUser.id) {
-        initialSyncedUserRef.current = nextUser.id;
-        void syncForUser(nextUser);
-      }
+
       if (!nextUser) {
-        initialSyncedUserRef.current = null;
+        syncEpochRef.current++;
+        syncedUserIdRef.current = null;
+        setUser(null);
         setStatus("idle");
         setLastSyncedAt(null);
+        setErrorMessage(null);
+        return;
+      }
+
+      setUser(nextUser);
+      if (syncedUserIdRef.current !== nextUser.id) {
+        const nextEpoch = ++syncEpochRef.current;
+        void syncForUser(nextUser, nextEpoch);
       }
     });
 
@@ -112,26 +155,36 @@ export function useCloudSync(
     };
   }, [syncForUser]);
 
-  // Debounced auto-push whenever local state updates for a signed-in user
+  // Debounced auto-push gated strictly on completed initial sync for current user
   useEffect(() => {
-    if (!user || !localState.onboardingCompleted || applyingRemoteRef.current) return;
+    if (!user || !localState.onboardingCompleted) return;
+    if (syncedUserIdRef.current !== user.id) return;
+    if (lastRemoteAppliedUpdatedAtRef.current === localState.updatedAt) {
+      lastRemoteAppliedUpdatedAtRef.current = null;
+      return;
+    }
+
     const client = getSupabaseClient();
     if (!client) return;
+    const epochAtSchedule = syncEpochRef.current;
 
     const timerId = window.setTimeout(() => {
+      if (syncEpochRef.current !== epochAtSchedule) return;
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
       setStatus("syncing");
       pushCloudState(client, user.id, localStateRef.current)
         .then(() => {
+          if (syncEpochRef.current !== epochAtSchedule) return;
+          setLocalStateOwnerId(user.id);
           setStatus("synced");
           setLastSyncedAt(new Date().toISOString());
           setErrorMessage(null);
         })
-        .catch((err) => {
+        .catch(() => {
+          if (syncEpochRef.current !== epochAtSchedule) return;
           setStatus("error");
-          setErrorMessage(
-            err instanceof Error ? err.message : "Error al guardar en la nube."
-          );
+          setErrorMessage("No se pudo guardar en la nube ahora. Se reintentará al sincronizar.");
         });
     }, 1800);
 
@@ -141,13 +194,17 @@ export function useCloudSync(
   const signInWithMagicLink = useCallback(async (email: string) => {
     const client = getSupabaseClient();
     if (!client) {
-      return { ok: false, message: "Supabase no está configurado en este entorno." };
+      return { ok: false, message: "El modo en la nube no está activo en este entorno." };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      return { ok: false, message: "Ingresa un correo electrónico válido." };
     }
     const { error } = await client.auth.signInWithOtp({
-      email: email.trim(),
+      email: cleanEmail,
       options: { emailRedirectTo: window.location.origin },
     });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: mapAuthErrorToSpanish(error.message, "magic") };
     return {
       ok: true,
       message: "Revisa tu correo: te enviamos un enlace mágico para iniciar sesión.",
@@ -157,13 +214,20 @@ export function useCloudSync(
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     const client = getSupabaseClient();
     if (!client) {
-      return { ok: false, message: "Supabase no está configurado en este entorno." };
+      return { ok: false, message: "El modo en la nube no está activo en este entorno." };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail || password.length < MIN_PASSWORD_LENGTH) {
+      return {
+        ok: false,
+        message: `Ingresa tu correo y una contraseña de al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+      };
     }
     const { error } = await client.auth.signInWithPassword({
-      email: email.trim(),
+      email: cleanEmail,
       password,
     });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: mapAuthErrorToSpanish(error.message, "login") };
     return { ok: true, message: "Sesión iniciada. Sincronizando tu progreso..." };
   }, []);
 
@@ -171,18 +235,28 @@ export function useCloudSync(
     async (email: string, password: string, displayName?: string) => {
       const client = getSupabaseClient();
       if (!client) {
-        return { ok: false, message: "Supabase no está configurado en este entorno." };
+        return { ok: false, message: "El modo en la nube no está activo en este entorno." };
+      }
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !cleanEmail.includes("@")) {
+        return { ok: false, message: "Ingresa un correo electrónico válido." };
+      }
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return {
+          ok: false,
+          message: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+        };
       }
       const cleanName = displayName?.trim().slice(0, 40);
       const { error } = await client.auth.signUp({
-        email: email.trim(),
+        email: cleanEmail,
         password,
         options: {
           emailRedirectTo: window.location.origin,
           data: cleanName ? { display_name: cleanName } : undefined,
         },
       });
-      if (error) return { ok: false, message: error.message };
+      if (error) return { ok: false, message: mapAuthErrorToSpanish(error.message, "signup") };
       return {
         ok: true,
         message: "Cuenta creada. Si tu proyecto pide confirmación, revisa tu correo.",
@@ -192,17 +266,27 @@ export function useCloudSync(
   );
 
   const signOut = useCallback(async () => {
+    // Invalidate all in-flight syncs immediately and clear local user data for shared-device privacy
+    syncEpochRef.current++;
+    syncedUserIdRef.current = null;
+    setLocalStateOwnerId(null);
+
     const client = getSupabaseClient();
-    if (!client) return;
-    await client.auth.signOut();
+    if (client) {
+      await client.auth.signOut();
+    }
+
     setUser(null);
     setStatus("idle");
     setLastSyncedAt(null);
-  }, []);
+    setErrorMessage(null);
+    onSignOutClearLocal();
+  }, [onSignOutClearLocal]);
 
   const syncNow = useCallback(async () => {
     if (!user) return false;
-    return syncForUser(user);
+    const epoch = ++syncEpochRef.current;
+    return syncForUser(user, epoch);
   }, [syncForUser, user]);
 
   return {

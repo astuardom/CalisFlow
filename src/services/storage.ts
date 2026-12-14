@@ -26,6 +26,13 @@ import type {
 
 export const STORAGE_KEY_V4 = "calisflow_state_v4";
 export const LEGACY_STORAGE_KEY_V3 = "calisflow_profile_v3";
+const WATER_NOTIFIED_KEY = "calisflow_water_notified_v1";
+
+const MAX_COMPLETED_SESSIONS = 200;
+const MAX_SESSION_DATES = 365;
+const MAX_SWAPPED_EXERCISES = 200;
+const MAX_HYDRATION_DAYS = 14;
+const MAX_HYDRATION_SLOTS_PER_DAY = 24;
 
 const ALLOWED_GOALS: GoalType[] = ["weight_loss", "muscle", "toning", "mobility"];
 const ALLOWED_LEVELS: LevelType[] = ["beginner", "intermediate", "advanced"];
@@ -183,7 +190,7 @@ export function sanitizeProgress(raw: unknown, referenceDate: Date = new Date())
             (item): item is string => typeof item === "string" && item.length <= 32
           )
         )
-      )
+      ).slice(-MAX_COMPLETED_SESSIONS)
     : [];
 
   const sessionDates = Array.isArray(data.sessionDates)
@@ -194,6 +201,8 @@ export function sanitizeProgress(raw: unknown, referenceDate: Date = new Date())
           )
         )
       )
+        .sort()
+        .slice(-MAX_SESSION_DATES)
     : [];
 
   const streak =
@@ -242,11 +251,13 @@ export function sanitizeProgress(raw: unknown, referenceDate: Date = new Date())
 
 function sanitizeSwaps(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const entries = Object.entries(raw as Record<string, unknown>).filter(
-    ([key, val]) =>
-      /^\d+-\d+-\d+$/.test(key) && (typeof val === "string" || typeof val === "number")
-  );
-  return Object.fromEntries(entries.map(([key, val]) => [key, String(val)]));
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(
+      ([key, val]) =>
+        /^\d+-\d+-\d+$/.test(key) && (typeof val === "string" || typeof val === "number")
+    )
+    .slice(0, MAX_SWAPPED_EXERCISES);
+  return Object.fromEntries(entries.map(([key, val]) => [key, String(val).slice(0, 64)]));
 }
 
 function sanitizeHydration(raw: unknown): HydrationState {
@@ -268,24 +279,34 @@ function sanitizeHydration(raw: unknown): HydrationState {
 
   const completedSlotsByDate: Record<string, string[]> = {};
   if (data.completedSlotsByDate && typeof data.completedSlotsByDate === "object") {
-    for (const [dateKey, val] of Object.entries(
-      data.completedSlotsByDate as Record<string, unknown>
-    )) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(val)) {
-        completedSlotsByDate[dateKey] = Array.from(
-          new Set(val.filter((item): item is string => typeof item === "string" && item.length <= 24))
-        );
-      }
+    const validEntries = Object.entries(data.completedSlotsByDate as Record<string, unknown>)
+      .filter(([dateKey, val]) => /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(val))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-MAX_HYDRATION_DAYS);
+
+    for (const [dateKey, val] of validEntries) {
+      completedSlotsByDate[dateKey] = Array.from(
+        new Set(
+          (val as unknown[]).filter(
+            (item): item is string => typeof item === "string" && item.length <= 24
+          )
+        )
+      ).slice(0, MAX_HYDRATION_SLOTS_PER_DAY);
     }
   }
 
   const extraMlByDate: Record<string, number> = {};
   if (data.extraMlByDate && typeof data.extraMlByDate === "object") {
-    for (const [dateKey, val] of Object.entries(data.extraMlByDate as Record<string, unknown>)) {
-      const amount = Number(val);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Number.isFinite(amount) && amount >= 0) {
-        extraMlByDate[dateKey] = Math.min(6000, Math.round(amount));
-      }
+    const validEntries = Object.entries(data.extraMlByDate as Record<string, unknown>)
+      .filter(([dateKey, val]) => {
+        const amount = Number(val);
+        return /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Number.isFinite(amount) && amount >= 0;
+      })
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-MAX_HYDRATION_DAYS);
+
+    for (const [dateKey, val] of validEntries) {
+      extraMlByDate[dateKey] = Math.min(6000, Math.round(Number(val)));
     }
   }
 
@@ -309,13 +330,20 @@ function sanitizeHydration(raw: unknown): HydrationState {
   };
 }
 
+function sanitizeIsoTimestamp(raw: unknown): string {
+  if (typeof raw === "string" && raw.length <= 40 && !Number.isNaN(Date.parse(raw))) {
+    return new Date(raw).toISOString();
+  }
+  return new Date().toISOString();
+}
+
 export function sanitizePersistedEnvelope(
   parsed: Record<string, unknown>,
   referenceDate: Date = new Date()
 ): PersistedStateV4 {
   return {
     schemaVersion: 4,
-    updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
+    updatedAt: sanitizeIsoTimestamp(parsed.updatedAt),
     onboardingCompleted: Boolean(parsed.onboardingCompleted),
     profile: sanitizeProfile(parsed.profile),
     progress: sanitizeProgress(parsed.progress, referenceDate),
@@ -392,5 +420,17 @@ export function savePersistedState(
     storage.setItem(STORAGE_KEY_V4, JSON.stringify(payload));
   } catch {
     // Ignore storage quota or private mode errors safely
+  }
+}
+
+export function clearPersistedState(
+  storage: Pick<Storage, "removeItem"> = window.localStorage
+): void {
+  try {
+    storage.removeItem(STORAGE_KEY_V4);
+    storage.removeItem(LEGACY_STORAGE_KEY_V3);
+    storage.removeItem(WATER_NOTIFIED_KEY);
+  } catch {
+    // Ignore storage errors safely
   }
 }

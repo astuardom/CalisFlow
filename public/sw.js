@@ -1,4 +1,4 @@
-const CACHE_VERSION = "calisflow-v2.4.0";
+const CACHE_VERSION = "calisflow-v2.5.0";
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `runtime-${CACHE_VERSION}`;
 const MEDIA_CACHE = `media-${CACHE_VERSION}`;
@@ -15,11 +15,11 @@ const APP_SHELL = [
   "/icons/apple-touch-icon.png",
 ];
 
-const ALLOWED_MEDIA_ORIGINS = [
-  "https://cdn.jsdelivr.net",
-  "https://raw.githubusercontent.com",
-  "https://fonts.googleapis.com",
-  "https://fonts.gstatic.com",
+const ALLOWED_EXTERNAL_PREFIXES = [
+  "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@",
+  "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/",
+  "https://fonts.googleapis.com/",
+  "https://fonts.gstatic.com/",
 ];
 
 const MAX_MEDIA_ENTRIES = 120;
@@ -50,10 +50,28 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// Restrict notification clicks strictly to same-origin URLs (prevents open redirect)
+function resolveSafeNotificationUrl(rawUrl) {
+  const fallback = "/?view=hydration";
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return fallback;
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (
+      parsed.origin === self.location.origin &&
+      (parsed.protocol === "https:" || parsed.protocol === "http:")
+    ) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl =
-    (event.notification.data && event.notification.data.url) || "/?view=hydration";
+  const rawUrl = event.notification.data && event.notification.data.url;
+  const targetUrl = resolveSafeNotificationUrl(rawUrl);
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
@@ -74,6 +92,15 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+function isCacheableResponse(response) {
+  if (!response || !response.ok) return false;
+  const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (cacheControl.includes("no-store") || cacheControl.includes("private")) {
+    return false;
+  }
+  return true;
+}
+
 async function trimCache(cacheName, maxEntries) {
   const cache = await caches.open(cacheName);
   const keys = await cache.keys();
@@ -85,7 +112,7 @@ async function trimCache(cacheName, maxEntries) {
 async function networkFirstNavigation(request) {
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
+    if (isCacheableResponse(response)) {
       const cache = await caches.open(RUNTIME_CACHE);
       cache.put("/index.html", response.clone());
     }
@@ -105,7 +132,7 @@ async function cacheFirst(request, cacheName, maxEntries) {
 
   try {
     const response = await fetch(request);
-    if (response && (response.ok || response.type === "opaque")) {
+    if (isCacheableResponse(response)) {
       const cache = await caches.open(cacheName);
       cache.put(request, response.clone());
       if (maxEntries) {
@@ -124,7 +151,7 @@ async function staleWhileRevalidate(request, cacheName) {
 
   const networkPromise = fetch(request)
     .then((response) => {
-      if (response && (response.ok || response.type === "opaque")) {
+      if (isCacheableResponse(response)) {
         cache.put(request, response.clone());
       }
       return response;
@@ -137,6 +164,7 @@ async function staleWhileRevalidate(request, cacheName) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+  if (request.headers.has("Authorization")) return;
 
   const url = new URL(request.url);
 
@@ -146,18 +174,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin static assets (Vite hashed JS/CSS, icons, manifest)
+  // Same-origin static assets only (exclude any future /api/ endpoints)
   if (url.origin === self.location.origin) {
+    if (url.pathname.startsWith("/api/")) return;
     if (/\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?|json)$/.test(url.pathname)) {
       event.respondWith(cacheFirst(request, STATIC_CACHE));
       return;
     }
-    event.respondWith(staleWhileRevalidate(request, RUNTIME_CACHE));
     return;
   }
 
-  // External exercise catalog JSON & GIFs / Google Fonts
-  if (ALLOWED_MEDIA_ORIGINS.includes(url.origin)) {
+  // Scoped external catalog JSON, GIFs, and Google Fonts
+  const isAllowedExternal = ALLOWED_EXTERNAL_PREFIXES.some((prefix) =>
+    request.url.startsWith(prefix)
+  );
+  if (isAllowedExternal) {
     if (url.pathname.endsWith(".json")) {
       event.respondWith(staleWhileRevalidate(request, RUNTIME_CACHE));
       return;

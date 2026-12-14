@@ -107,8 +107,11 @@ export function readCachedCatalog(
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedCatalogEnvelope;
     if (!Array.isArray(parsed.exercises) || parsed.exercises.length === 0) return null;
+    // Re-sanitize cached exercises to defend against tampered localStorage entries
+    const sanitized = extractExercisesList(parsed.exercises);
+    if (sanitized.length === 0) return null;
     const isStale = !parsed.cachedAt || now - parsed.cachedAt > CATALOG_TTL_MS;
-    return { exercises: parsed.exercises, isStale };
+    return { exercises: sanitized, isStale };
   } catch {
     return null;
   }
