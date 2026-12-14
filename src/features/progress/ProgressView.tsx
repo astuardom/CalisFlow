@@ -96,7 +96,7 @@ function WeightChart({
         {entries.length > 1 && (
           <polyline
             fill="none"
-            stroke="#D9480F"
+            stroke="#0D5C63"
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -110,14 +110,14 @@ function WeightChart({
           const cy = yFor(entry.weight);
           return (
             <g key={entry.date}>
-              <circle cx={cx} cy={cy} r="4.5" fill="#111315" stroke="#FFFFFF" strokeWidth="2" />
+              <circle cx={cx} cy={cy} r="4.5" fill="#0C1B24" stroke="#FFFFFF" strokeWidth="2" />
               {(idx === 0 || idx === entries.length - 1) && (
                 <text
                   x={cx}
                   y={cy - 9}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#111315"
+                  fill="#0C1B24"
                   fontWeight="700"
                 >
                   {entry.weight}

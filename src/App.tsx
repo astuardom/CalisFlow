@@ -149,7 +149,7 @@ function CalisFlowApp() {
   const isWorkoutMode = app.view === "workout";
 
   useEffect(() => {
-    updateDocumentThemeColor(isWorkoutMode ? "#0F1115" : "#F4F3EE");
+    updateDocumentThemeColor(isWorkoutMode ? "#0B161E" : "#F2F5F7");
   }, [isWorkoutMode]);
 
   useEffect(() => {

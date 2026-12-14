@@ -59,7 +59,7 @@ export function MobileBottomNav({
         <button
           type="button"
           onClick={onStartWorkout}
-          className="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold cursor-pointer bg-ink text-volt transition-opacity active:opacity-90"
+          className="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold cursor-pointer bg-obsidian text-volt transition-opacity active:opacity-90"
         >
           <Play className="w-5 h-5 fill-current" aria-hidden="true" />
           <span>Entrenar</span>
@@ -70,7 +70,7 @@ export function MobileBottomNav({
           onClick={() => onSelectView("hydration")}
           aria-current={view === "hydration" ? "page" : undefined}
           className={`min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
-            view === "hydration" ? "text-sky-700 bg-sky-50" : "text-ink-muted"
+            view === "hydration" ? "text-water bg-water-soft" : "text-ink-muted"
           }`}
         >
           <Droplets className="w-5 h-5" aria-hidden="true" />

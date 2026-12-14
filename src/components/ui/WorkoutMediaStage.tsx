@@ -14,24 +14,24 @@ function MovementIllustration({ exerciseId, muscle }: { exerciseId: string; musc
   if (exerciseId.includes("wrist") || muscle === "forearms") {
     return (
       <svg viewBox="0 0 120 80" className="w-24 h-16 shrink-0" aria-hidden="true">
-        <circle cx="60" cy="40" r="26" fill="none" stroke="#2A2F3A" strokeWidth="3" strokeDasharray="6 6" />
+        <circle cx="60" cy="40" r="26" fill="none" stroke="#243B4A" strokeWidth="3" strokeDasharray="6 6" />
         <path
           d="M60 14 A26 26 0 0 1 86 40"
           fill="none"
-          stroke="#C6F432"
+          stroke="#2EE59D"
           strokeWidth="3.5"
           strokeLinecap="round"
         />
         <path
           d="M60 66 A26 26 0 0 1 34 40"
           fill="none"
-          stroke="#D9480F"
+          stroke="#38BDF8"
           strokeWidth="3.5"
           strokeLinecap="round"
         />
-        <circle cx="60" cy="40" r="9" fill="#181B22" stroke="#F4F3EE" strokeWidth="2.5" />
-        <path d="M82 35 L86 41 L91 35" fill="none" stroke="#C6F432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M29 45 L34 39 L38 45" fill="none" stroke="#D9480F" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="60" cy="40" r="9" fill="#13232E" stroke="#F2F5F7" strokeWidth="2.5" />
+        <path d="M82 35 L86 41 L91 35" fill="none" stroke="#2EE59D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M29 45 L34 39 L38 45" fill="none" stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -42,20 +42,20 @@ function MovementIllustration({ exerciseId, muscle }: { exerciseId: string; musc
         <path
           d="M20 52 Q60 18 100 52"
           fill="none"
-          stroke="#C6F432"
+          stroke="#2EE59D"
           strokeWidth="3.5"
           strokeLinecap="round"
         />
         <path
           d="M20 44 Q60 64 100 44"
           fill="none"
-          stroke="#D9480F"
+          stroke="#38BDF8"
           strokeWidth="2.5"
           strokeDasharray="5 5"
           strokeLinecap="round"
         />
-        <circle cx="20" cy="48" r="4" fill="#F4F3EE" />
-        <circle cx="100" cy="48" r="4" fill="#F4F3EE" />
+        <circle cx="20" cy="48" r="4" fill="#F2F5F7" />
+        <circle cx="100" cy="48" r="4" fill="#F2F5F7" />
       </svg>
     );
   }
@@ -63,20 +63,20 @@ function MovementIllustration({ exerciseId, muscle }: { exerciseId: string; musc
   if (exerciseId.includes("shoulder") || exerciseId.includes("chest") || muscle === "delts" || muscle === "pectorals") {
     return (
       <svg viewBox="0 0 120 80" className="w-24 h-16 shrink-0" aria-hidden="true">
-        <line x1="60" y1="22" x2="60" y2="62" stroke="#F4F3EE" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="60" cy="16" r="6" fill="#F4F3EE" />
-        <path d="M24 38 Q60 20 96 38" fill="none" stroke="#C6F432" strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="24" cy="38" r="4" fill="#D9480F" />
-        <circle cx="96" cy="38" r="4" fill="#D9480F" />
+        <line x1="60" y1="22" x2="60" y2="62" stroke="#F2F5F7" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="60" cy="16" r="6" fill="#F2F5F7" />
+        <path d="M24 38 Q60 20 96 38" fill="none" stroke="#2EE59D" strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="24" cy="38" r="4" fill="#38BDF8" />
+        <circle cx="96" cy="38" r="4" fill="#38BDF8" />
       </svg>
     );
   }
 
   return (
     <svg viewBox="0 0 120 80" className="w-24 h-16 shrink-0" aria-hidden="true">
-      <rect x="18" y="54" width="84" height="4" rx="2" fill="#2A2F3A" />
-      <path d="M30 46 L50 28 L70 46 L90 22" fill="none" stroke="#C6F432" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="90" cy="22" r="5" fill="#D9480F" />
+      <rect x="18" y="54" width="84" height="4" rx="2" fill="#243B4A" />
+      <path d="M30 46 L50 28 L70 46 L90 22" fill="none" stroke="#2EE59D" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="90" cy="22" r="5" fill="#38BDF8" />
     </svg>
   );
 }

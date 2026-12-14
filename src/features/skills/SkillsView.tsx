@@ -85,7 +85,7 @@ export function SkillsView({ unlockedSkillIds, onToggleSkill }: SkillsViewProps)
           onClick={() => setActiveBranch("all")}
           className={`min-h-[40px] px-4 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
             activeBranch === "all"
-              ? "bg-ink text-volt border-ink"
+              ? "bg-kinetic text-white border-kinetic"
               : "bg-surface text-ink-muted border-border-subtle hover:text-ink"
           }`}
         >
@@ -99,7 +99,7 @@ export function SkillsView({ unlockedSkillIds, onToggleSkill }: SkillsViewProps)
             onClick={() => setActiveBranch(branch.id)}
             className={`min-h-[40px] px-4 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
               activeBranch === branch.id
-                ? "bg-ink text-volt border-ink"
+                ? "bg-kinetic text-white border-kinetic"
                 : "bg-surface text-ink-muted border-border-subtle hover:text-ink"
             }`}
           >
@@ -196,7 +196,7 @@ export function SkillsView({ unlockedSkillIds, onToggleSkill }: SkillsViewProps)
                             isUnlocked
                               ? "bg-surface border border-recovery-border text-recovery hover:bg-canvas"
                               : isNextTarget
-                                ? "bg-ink text-volt hover:bg-obsidian-card"
+                                ? "bg-kinetic text-white hover:bg-kinetic-hover"
                                 : isLockedPreview
                                   ? "bg-surface border border-border-subtle text-ink-muted hover:text-ink"
                                   : "bg-surface border border-border-subtle text-ink"

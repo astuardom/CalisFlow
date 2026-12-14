@@ -5,12 +5,12 @@ import { isRunningStandalone, updateDocumentThemeColor } from "../../services/pw
 
 describe("PWA helpers and status UI", () => {
   it("updates document meta theme-color dynamically for workout mode", () => {
-    updateDocumentThemeColor("#0F1115");
+    updateDocumentThemeColor("#0B161E");
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    expect(meta?.content).toBe("#0F1115");
+    expect(meta?.content).toBe("#0B161E");
 
-    updateDocumentThemeColor("#F4F3EE");
-    expect(meta?.content).toBe("#F4F3EE");
+    updateDocumentThemeColor("#F2F5F7");
+    expect(meta?.content).toBe("#F2F5F7");
   });
 
   it("detects non-standalone browser mode safely in jsdom", () => {

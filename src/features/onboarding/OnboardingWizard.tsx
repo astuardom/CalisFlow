@@ -579,7 +579,7 @@ export function OnboardingWizard({
                 </div>
                 <span
                   className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                    profile.autoFlow ? "bg-kinetic justify-end" : "bg-surface-muted justify-start"
+                    profile.autoFlow ? "bg-kinetic justify-end" : "bg-control-off justify-start"
                   }`}
                 >
                   <span className="w-5 h-5 rounded-full bg-white shadow-xs" />

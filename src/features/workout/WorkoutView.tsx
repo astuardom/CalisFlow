@@ -86,7 +86,7 @@ function TimerRing({
   return (
     <div className={`relative ${boxClass} flex items-center justify-center shrink-0`}>
       <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="#2A2F3A" strokeWidth="9" />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="#243B4A" strokeWidth="9" />
         <circle
           cx="60"
           cy="60"
@@ -158,13 +158,13 @@ function getBlockBadge(block: WorkoutPhaseBlock): { label: string; className: st
   if (block === "warmup") {
     return {
       label: "Calentamiento articular",
-      className: "bg-kinetic/20 border-kinetic text-kinetic-border",
+      className: "bg-water-bright/15 border-water-bright/40 text-water-bright",
     };
   }
   if (block === "cooldown") {
     return {
       label: "Vuelta a la calma",
-      className: "bg-recovery/30 border-recovery-border/50 text-emerald-200",
+      className: "bg-volt/15 border-volt/40 text-volt",
     };
   }
   return null;

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "calisflow-v2.5.0";
+const CACHE_VERSION = "calisflow-v2.6.0";
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `runtime-${CACHE_VERSION}`;
 const MEDIA_CACHE = `media-${CACHE_VERSION}`;

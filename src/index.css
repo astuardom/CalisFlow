@@ -5,31 +5,38 @@
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-canvas: #f4f3ee;
+  --color-canvas: #f2f5f7;
   --color-surface: #ffffff;
-  --color-surface-muted: #eae8e0;
-  --color-ink: #111315;
-  --color-ink-muted: #4b5563;
-  --color-border-subtle: #dcd9ce;
+  --color-surface-muted: #e3e9ee;
+  --color-ink: #0c1b24;
+  --color-ink-muted: #445866;
+  --color-border-subtle: #c8d3dc;
+  --color-control-off: #a8b7c4;
 
-  --color-kinetic: #d9480f;
-  --color-kinetic-hover: #b93b0a;
-  --color-kinetic-soft: #fff1eb;
-  --color-kinetic-border: #fdcdb8;
+  --color-kinetic: #0d5c63;
+  --color-kinetic-hover: #09444a;
+  --color-kinetic-soft: #e6f4f4;
+  --color-kinetic-border: #a9d6d5;
+
+  --color-water: #0369a1;
+  --color-water-hover: #075985;
+  --color-water-soft: #ebf5fb;
+  --color-water-border: #bae6fd;
+  --color-water-bright: #38bdf8;
 
   --color-recovery: #0f5132;
-  --color-recovery-soft: #e9f5ee;
-  --color-recovery-border: #badbcc;
+  --color-recovery-soft: #e6f4ee;
+  --color-recovery-border: #a3d5be;
 
-  --color-caution: #92400e;
-  --color-caution-soft: #fef3c7;
-  --color-caution-border: #fcd34d;
+  --color-caution: #c2410c;
+  --color-caution-soft: #fff2eb;
+  --color-caution-border: #fdba74;
 
-  --color-obsidian: #0f1115;
-  --color-obsidian-card: #181b22;
-  --color-obsidian-border: #2a2f3a;
-  --color-volt: #c6f432;
-  --color-volt-hover: #b4e122;
+  --color-obsidian: #0b161e;
+  --color-obsidian-card: #13232e;
+  --color-obsidian-border: #243b4a;
+  --color-volt: #2ee59d;
+  --color-volt-hover: #1fd48d;
 }
 
 @layer base {
@@ -45,8 +52,8 @@
     overflow-x: clip;
     background-color: var(--color-canvas);
     background-image:
-      radial-gradient(circle at 12% 0%, rgba(217, 72, 15, 0.06), transparent 40%),
-      repeating-linear-gradient(90deg, rgba(17, 19, 21, 0.022) 0 1px, transparent 1px 64px);
+      radial-gradient(circle at 12% 0%, rgba(13, 92, 99, 0.07), transparent 42%),
+      repeating-linear-gradient(90deg, rgba(12, 27, 36, 0.024) 0 1px, transparent 1px 64px);
     color: var(--color-ink);
   }
 

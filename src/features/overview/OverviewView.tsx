@@ -69,13 +69,13 @@ function HydrationMiniRing({ percent }: { percent: number }) {
   return (
     <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
       <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r={radius} fill="none" stroke="#E5E7EB" strokeWidth="6" />
+        <circle cx="32" cy="32" r={radius} fill="none" stroke="#E3E9EE" strokeWidth="6" />
         <circle
           cx="32"
           cy="32"
           r={radius}
           fill="none"
-          stroke="#0284C7"
+          stroke="#0369A1"
           strokeWidth="6"
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -92,8 +92,8 @@ function InsightToneStyles(tone: CoachInsight["tone"]) {
   switch (tone) {
     case "water":
       return {
-        box: "bg-sky-50 border-sky-200 text-sky-950",
-        icon: <Droplets className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" aria-hidden="true" />,
+        box: "bg-water-soft border-water-border text-ink",
+        icon: <Droplets className="w-4 h-4 text-water shrink-0 mt-0.5" aria-hidden="true" />,
       };
     case "recovery":
       return {
@@ -346,13 +346,13 @@ export function OverviewView({
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs font-bold text-ink flex items-center gap-1.5">
-                <Droplets className="w-4 h-4 text-sky-600" aria-hidden="true" />
+                <Droplets className="w-4 h-4 text-water" aria-hidden="true" />
                 Hidratación hoy
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate("hydration")}
-                className="text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                className="text-xs font-bold text-water hover:underline cursor-pointer"
               >
                 Horario
               </button>
@@ -367,7 +367,7 @@ export function OverviewView({
                 </div>
                 <div className="text-xs text-ink-muted mt-1">
                   {hydrationSummary.dueSlot ? (
-                    <span className="font-semibold text-sky-800">
+                    <span className="font-semibold text-water">
                       Ahora ({hydrationSummary.dueSlot.timeLabel}): {hydrationSummary.dueSlot.amountMl} cc
                     </span>
                   ) : hydrationSummary.nextSlot ? (
@@ -385,7 +385,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={onMarkNextWater}
-            className="w-full min-h-[44px] px-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className="w-full min-h-[44px] px-4 rounded-2xl bg-water hover:bg-water-hover text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <Check className="w-4 h-4" aria-hidden="true" />
             <span>Registrar +{hydrationSummary.nextSlot?.amountMl ?? 300} cc</span>
@@ -721,7 +721,7 @@ export function OverviewView({
               onClick={() => onNavigate("hydration")}
               className="min-h-[42px] px-3.5 rounded-xl bg-canvas border border-border-subtle hover:border-ink text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Droplets className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+              <Droplets className="w-3.5 h-3.5 text-water" aria-hidden="true" />
               <span>Agua</span>
             </button>
           </div>

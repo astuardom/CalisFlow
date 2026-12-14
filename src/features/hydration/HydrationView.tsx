@@ -94,12 +94,12 @@ export function HydrationView({
       <section className="bg-obsidian text-canvas rounded-3xl p-5 sm:p-6 border border-obsidian-border shadow-md">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 font-telemetry text-xs font-bold px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">
+            <span className="inline-flex items-center gap-1.5 font-telemetry text-xs font-bold px-3 py-1 rounded-full bg-water-bright/15 border border-water-bright/35 text-water-bright">
               <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
               Plan de hidratación dividido
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-canvas leading-tight">
-              <span className="font-telemetry text-sky-300">
+              <span className="font-telemetry text-water-bright">
                 {(summary.consumedMl / 1000).toFixed(2)} L
               </span>{" "}
               <span className="text-canvas/60 text-lg sm:text-xl font-semibold">
@@ -121,7 +121,7 @@ export function HydrationView({
             <button
               type="button"
               onClick={onMarkNextDone}
-              className="min-h-[52px] px-6 rounded-2xl bg-sky-400 hover:bg-sky-300 text-sky-950 font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="min-h-[52px] px-6 rounded-2xl bg-water-bright hover:opacity-90 text-obsidian font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity"
             >
               <Check className="w-4 h-4" aria-hidden="true" />
               <span>
@@ -148,7 +148,7 @@ export function HydrationView({
             className="h-3 rounded-full bg-obsidian-card border border-obsidian-border overflow-hidden"
           >
             <div
-              className="h-full bg-sky-400 rounded-full transition-all duration-300"
+              className="h-full bg-water-bright rounded-full transition-all duration-300"
               style={{ width: `${summary.percent}%` }}
             />
           </div>
@@ -179,7 +179,7 @@ export function HydrationView({
                 }}
                 className="min-h-[38px] px-3 rounded-xl bg-canvas border border-border-subtle hover:border-ink text-xs font-bold text-ink inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+                <Plus className="w-3.5 h-3.5 text-water" aria-hidden="true" />
                 <span>200 cc</span>
               </button>
               <button
@@ -190,7 +190,7 @@ export function HydrationView({
                 }}
                 className="min-h-[38px] px-3 rounded-xl bg-canvas border border-border-subtle hover:border-ink text-xs font-bold text-ink inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+                <Plus className="w-3.5 h-3.5 text-water" aria-hidden="true" />
                 <span>500 cc</span>
               </button>
             </div>
@@ -209,7 +209,7 @@ export function HydrationView({
                     slot.completed
                       ? "bg-recovery-soft border-recovery-border"
                       : isDue
-                        ? "bg-sky-50 border-sky-500 shadow-xs"
+                        ? "bg-water-soft border-water shadow-xs"
                         : "bg-canvas border-border-subtle hover:border-ink/30"
                   }`}
                 >
@@ -219,7 +219,7 @@ export function HydrationView({
                         slot.completed
                           ? "bg-recovery text-white"
                           : isDue
-                            ? "bg-sky-600 text-white"
+                            ? "bg-water text-white"
                             : "bg-surface text-ink border border-border-subtle"
                       }`}
                     >
@@ -233,7 +233,7 @@ export function HydrationView({
                       <div className="font-telemetry text-sm font-bold text-ink flex items-center gap-1.5">
                         <span>{slot.timeLabel}</span>
                         {isDue && (
-                          <span className="text-[10px] font-sans font-extrabold px-1.5 py-0.5 rounded-md bg-sky-600 text-white">
+                          <span className="text-[10px] font-sans font-extrabold px-1.5 py-0.5 rounded-md bg-water text-white">
                             AHORA
                           </span>
                         )}
@@ -315,7 +315,7 @@ export function HydrationView({
                   }}
                   className="min-h-[44px] px-3.5 rounded-xl bg-canvas border border-border-subtle hover:border-ink text-ink text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5 text-sky-700" aria-hidden="true" />
+                  <CalendarPlus className="w-3.5 h-3.5 text-water" aria-hidden="true" />
                   <span>Alarmas calendario (.ics)</span>
                 </button>
               </div>
@@ -350,7 +350,7 @@ export function HydrationView({
             <div className="p-3 rounded-2xl bg-canvas border border-border-subtle text-xs text-ink-muted space-y-1">
               <div className="font-bold text-ink flex items-center justify-between">
                 <span>Cálculo según tu perfil</span>
-                <span className="font-telemetry text-sky-700">{formatLiters(suggestedMl)}/día</span>
+                <span className="font-telemetry text-water">{formatLiters(suggestedMl)}/día</span>
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-telemetry text-[11px]">
                 <span>Peso ({profile.weight} kg): {recommended.baseWeightMl} cc</span>
@@ -382,7 +382,7 @@ export function HydrationView({
                       onClick={() => onUpdateSettings({ dailyGoalMl: ml, isCustomGoal: true })}
                       className={`min-h-[42px] rounded-xl border-2 font-telemetry text-xs font-bold cursor-pointer transition-colors ${
                         selected
-                          ? "border-ink bg-ink text-volt"
+                          ? "border-kinetic bg-kinetic text-white"
                           : "border-border-subtle bg-canvas text-ink hover:border-ink/40"
                       }`}
                     >
@@ -406,7 +406,7 @@ export function HydrationView({
                       onClick={() => onUpdateSettings({ servingMl: cc })}
                       className={`min-h-[42px] rounded-xl border-2 font-telemetry text-xs font-bold cursor-pointer transition-colors ${
                         selected
-                          ? "border-sky-600 bg-sky-600 text-white"
+                          ? "border-water bg-water text-white"
                           : "border-border-subtle bg-canvas text-ink hover:border-ink/40"
                       }`}
                     >
