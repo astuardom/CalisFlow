@@ -99,4 +99,40 @@ describe("AuthModal stability during parent re-renders", () => {
       screen.getByText(/revisa tu bandeja de entrada para confirmar tu correo/i)
     ).toBeInTheDocument();
   });
+
+  it("closes modal immediately after signup when instant session is returned", async () => {
+    const onClose = vi.fn();
+    const onNotify = vi.fn();
+    const cloud = createMockCloud({
+      signUpWithPassword: vi.fn().mockResolvedValue({
+        ok: true,
+        signedIn: true,
+        message: "¡Cuenta creada! Sesión iniciada y guardando tu progreso...",
+      }),
+    });
+
+    render(
+      <AuthModal
+        isOpen={true}
+        initialTab="signup"
+        currentDisplayName=""
+        cloud={cloud}
+        onSaveDisplayName={vi.fn()}
+        onClose={onClose}
+        onNotify={onNotify}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), {
+      target: { value: "instant@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), {
+      target: { value: "ClaveSegura123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /crear cuenta gratis y guardar/i }));
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
 });

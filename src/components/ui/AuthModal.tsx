@@ -97,6 +97,9 @@ export function AuthModal({
             onSaveDisplayName(cleanName);
           }
           onNotify(res.message);
+          if (res.signedIn) {
+            onClose();
+          }
         }
       } else if (tab === "login") {
         const res = await cloud.signInWithPassword(email, password);

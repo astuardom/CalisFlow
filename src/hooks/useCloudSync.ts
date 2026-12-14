@@ -56,7 +56,7 @@ export interface UseCloudSyncResult {
     email: string,
     password: string,
     displayName?: string
-  ) => Promise<{ ok: boolean; message: string }>;
+  ) => Promise<{ ok: boolean; message: string; signedIn?: boolean }>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<boolean>;
 }
@@ -267,20 +267,21 @@ export function useCloudSync(
       if (data.session) {
         return {
           ok: true,
-          message: "¡Cuenta creada y sesión iniciada! Sincronizando tu progreso...",
+          signedIn: true,
+          message: "¡Cuenta creada! Sesión iniciada y guardando tu progreso...",
         };
       }
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         return {
-          ok: true,
-          message:
-            "Revisa tu correo para confirmar tu cuenta. Si ya te registraste antes, entra en Iniciar sesión.",
+          ok: false,
+          message: "Ese correo ya tiene cuenta. Prueba en la pestaña Iniciar sesión.",
         };
       }
       return {
         ok: true,
+        signedIn: false,
         message:
-          "¡Cuenta creada! Revisa tu bandeja de entrada (y spam) para confirmar tu correo.",
+          "Cuenta creada. Si tu proyecto Supabase exige confirmar email, revisa tu bandeja o desactiva 'Confirm email' en Supabase.",
       };
     },
     []
