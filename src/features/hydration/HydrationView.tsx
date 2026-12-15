@@ -285,12 +285,17 @@ export function HydrationView({
                 {settings.notificationsEnabled && permission === "granted" ? (
                   <>
                     <Bell className="w-4 h-4" aria-hidden="true" />
-                    <span>Notificaciones activadas (tocar para pausar)</span>
+                    <span>Avisos automáticos activos (tocar para pausar)</span>
+                  </>
+                ) : settings.notificationsEnabled ? (
+                  <>
+                    <BellRing className="w-4 h-4" aria-hidden="true" />
+                    <span>Avisos en app activos · Activar push del sistema</span>
                   </>
                 ) : (
                   <>
                     <BellOff className="w-4 h-4" aria-hidden="true" />
-                    <span>Activar notificaciones de agua</span>
+                    <span>Activar notificaciones automáticas de agua</span>
                   </>
                 )}
               </button>

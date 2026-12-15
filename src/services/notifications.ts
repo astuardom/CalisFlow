@@ -27,6 +27,49 @@ export interface HydrationNotificationPayload {
   slotId: string;
 }
 
+export async function sendHydrationActivationNotification(payload: {
+  dailyGoalMl: number;
+  servingMl: number;
+  nextTimeLabel?: string;
+}): Promise<boolean> {
+  if (getNotificationPermissionState() !== "granted") {
+    return false;
+  }
+
+  const title = "CalisFlow · Avisos de agua activados";
+  const nextText = payload.nextTimeLabel
+    ? ` Próxima toma: ${payload.nextTimeLabel}.`
+    : "";
+  const body = `Te avisaremos automáticamente para tomar ${payload.servingMl} cc de agua hasta completar ${formatLiters(payload.dailyGoalMl)} al día.${nextText}`;
+
+  const options: NotificationOptions = {
+    body,
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: "calisflow-hydration-activated",
+    data: { url: "/?view=hydration" },
+  };
+
+  try {
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration) {
+        await registration.showNotification(title, options);
+        return true;
+      }
+    }
+
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendHydrationNotification(
   payload: HydrationNotificationPayload
 ): Promise<boolean> {

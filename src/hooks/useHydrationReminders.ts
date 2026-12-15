@@ -43,7 +43,8 @@ export interface UseHydrationRemindersResult {
 
 export function useHydrationReminders(
   hydration: HydrationState,
-  onEnableSetting: (enabled: boolean) => void
+  onEnableSetting: (enabled: boolean) => void,
+  planReady: boolean = true
 ): UseHydrationRemindersResult {
   const [now, setNow] = useState<Date>(() => new Date());
   const [permission, setPermission] = useState<NotificationPermissionState>(() =>
@@ -55,7 +56,7 @@ export function useHydrationReminders(
 
   const summary = useMemo(() => getHydrationSummary(hydration, now), [hydration, now]);
 
-  // Refresh clock every 30s and whenever tab becomes visible
+  // Refresh clock every 30s, at the exact minute of the next upcoming slot, and on visibility
   useEffect(() => {
     const tick = () => setNow(new Date());
     const intervalId = window.setInterval(tick, 30_000);
@@ -66,14 +67,37 @@ export function useHydrationReminders(
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
+
+    let nextSlotTimerId: number | undefined;
+    if (planReady && hydration.settings.notificationsEnabled) {
+      const nextUpcoming = summary.slots.find((slot) => slot.status === "upcoming");
+      if (nextUpcoming) {
+        const target = new Date(now);
+        target.setHours(
+          Math.floor(nextUpcoming.minuteOfDay / 60),
+          nextUpcoming.minuteOfDay % 60,
+          1,
+          0
+        );
+        const delayMs = target.getTime() - Date.now();
+        if (delayMs > 0 && delayMs <= 6 * 60 * 60 * 1000) {
+          nextSlotTimerId = window.setTimeout(tick, delayMs);
+        }
+      }
+    }
+
     return () => {
       window.clearInterval(intervalId);
+      if (nextSlotTimerId !== undefined) {
+        window.clearTimeout(nextSlotTimerId);
+      }
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [hydration.settings.notificationsEnabled, now, planReady, summary.slots]);
 
-  // Trigger browser/PWA notification when a scheduled water slot becomes due
+  // Trigger browser/PWA notification automatically once the plan is created
   useEffect(() => {
+    if (!planReady) return;
     if (!hydration.settings.notificationsEnabled) return;
     if (!summary.dueSlot) return;
     if (Date.now() < snoozedUntil) return;
@@ -93,6 +117,7 @@ export function useHydrationReminders(
     playBeep("tick", true);
   }, [
     hydration.settings.notificationsEnabled,
+    planReady,
     snoozedUntil,
     summary.dueSlot,
     summary.remainingMl,

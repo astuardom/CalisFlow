@@ -91,4 +91,9 @@ describe("hydration schedule and daily tracking", () => {
     expect(heavyActiveMale.dailyGoalMl).toBeGreaterThanOrEqual(4000);
     expect(heavyActiveMale.dailyGoalMl).toBeLessThanOrEqual(5000);
   });
+
+  it("enables automatic hydration notifications by default for new plans", () => {
+    const state = createDefaultHydrationState();
+    expect(state.settings.notificationsEnabled).toBe(true);
+  });
 });

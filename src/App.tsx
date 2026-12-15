@@ -7,6 +7,7 @@ import { HydrationReminderBanner } from "./components/ui/HydrationReminderBanner
 import { PwaStatusBars } from "./components/ui/PwaInstallBar";
 import { SwapExerciseModal } from "./components/ui/SwapExerciseModal";
 import { Toast } from "./components/ui/Toast";
+import { calculateRecommendedWater, getHydrationSummary } from "./domain/hydration";
 import { findSwapCandidates } from "./domain/planGenerator";
 import { findProgressionVariant } from "./domain/progressions";
 import type { Exercise } from "./domain/types";
@@ -27,6 +28,10 @@ import { useHydrationReminders } from "./hooks/useHydrationReminders";
 import { usePwa } from "./hooks/usePwa";
 import { useToast } from "./hooks/useToast";
 import { useWeeklyPlan } from "./hooks/useWeeklyPlan";
+import {
+  getNotificationPermissionState,
+  sendHydrationActivationNotification,
+} from "./services/notifications";
 import { updateDocumentThemeColor } from "./services/pwa";
 
 interface SwapTarget {
@@ -40,8 +45,10 @@ function CalisFlowApp() {
   const catalog = useExerciseCatalog();
   const pwa = usePwa();
   const toast = useToast();
-  const hydrationReminders = useHydrationReminders(app.hydration, (enabled) =>
-    app.updateHydrationSettings({ notificationsEnabled: enabled })
+  const hydrationReminders = useHydrationReminders(
+    app.hydration,
+    (enabled) => app.updateHydrationSettings({ notificationsEnabled: enabled }),
+    app.onboardingCompleted
   );
   const cloud = useCloudSync(
     app.persistedState,
@@ -150,6 +157,44 @@ function CalisFlowApp() {
     [app, toast, weeklyPlan]
   );
 
+  const handleCompleteOnboarding = useCallback(() => {
+    const recommendedGoalMl = app.hydration.settings.isCustomGoal
+      ? app.hydration.settings.dailyGoalMl
+      : calculateRecommendedWater(app.profile).dailyGoalMl;
+    const servingMl = app.hydration.settings.servingMl;
+    const previewSummary = getHydrationSummary({
+      ...app.hydration,
+      settings: {
+        ...app.hydration.settings,
+        dailyGoalMl: recommendedGoalMl,
+        notificationsEnabled: true,
+      },
+    });
+
+    app.completeOnboarding();
+
+    // Request OS/browser notification permission directly from the user click gesture
+    const currentPermission = getNotificationPermissionState();
+    if (currentPermission === "default") {
+      void hydrationReminders.enableNotifications().then((result) => {
+        if (result === "granted") {
+          void sendHydrationActivationNotification({
+            dailyGoalMl: recommendedGoalMl,
+            servingMl,
+            nextTimeLabel: previewSummary.nextSlot?.timeLabel,
+          });
+          toast.showToast("Avisos automáticos de agua activados.");
+        }
+      });
+    } else if (currentPermission === "granted") {
+      void sendHydrationActivationNotification({
+        dailyGoalMl: recommendedGoalMl,
+        servingMl,
+        nextTimeLabel: previewSummary.nextSlot?.timeLabel,
+      });
+    }
+  }, [app, hydrationReminders, toast]);
+
   const handleCompleteAnalyzing = useCallback(() => {
     app.setView("overview");
   }, [app]);
@@ -222,6 +267,7 @@ function CalisFlowApp() {
         remainingMl={hydrationReminders.summary.remainingMl}
         visible={
           app.onboardingCompleted &&
+          app.hydration.settings.notificationsEnabled &&
           !isWorkoutMode &&
           app.view !== "onboarding" &&
           app.view !== "analyzing"
@@ -276,7 +322,7 @@ function CalisFlowApp() {
               profile={app.profile}
               onStepChange={app.setOnboardingStep}
               onExit={app.goHome}
-              onComplete={app.completeOnboarding}
+              onComplete={handleCompleteOnboarding}
               onUpdateField={app.updateProfileField}
               onToggleInjury={app.toggleInjury}
               onToggleEquipment={app.toggleEquipment}

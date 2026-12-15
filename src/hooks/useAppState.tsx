@@ -132,16 +132,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ? prev.progress.weightLog
           : logWeightEntry([], prev.profile.weight);
       const recommended = calculateRecommendedWater(prev.profile);
-      const nextHydration = prev.hydration.settings.isCustomGoal
-        ? prev.hydration
-        : {
-            ...prev.hydration,
-            settings: {
-              ...prev.hydration.settings,
-              dailyGoalMl: recommended.dailyGoalMl,
-              isCustomGoal: false,
-            },
-          };
+      const shouldAutoEnableNotifications = !prev.onboardingCompleted
+        ? true
+        : prev.hydration.settings.notificationsEnabled;
+      const nextHydration = {
+        ...prev.hydration,
+        settings: {
+          ...prev.hydration.settings,
+          dailyGoalMl: prev.hydration.settings.isCustomGoal
+            ? prev.hydration.settings.dailyGoalMl
+            : recommended.dailyGoalMl,
+          notificationsEnabled: shouldAutoEnableNotifications,
+        },
+      };
       const next: PersistedStateV4 = {
         ...prev,
         onboardingCompleted: true,

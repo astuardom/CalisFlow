@@ -11,7 +11,7 @@ export function createDefaultHydrationState(): HydrationState {
       servingMl: 300,
       startHour: 8,
       endHour: 22,
-      notificationsEnabled: false,
+      notificationsEnabled: true,
       isCustomGoal: false,
     },
     completedSlotsByDate: {},

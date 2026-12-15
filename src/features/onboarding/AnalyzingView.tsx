@@ -41,7 +41,7 @@ export function AnalyzingView({
 
   const checklist = [
     `Calibrando descansos a ${biometrics.recommendedRest}s según tu recuperación (${biometrics.recovery}%)`,
-    `Calculando tu hidratación diaria: ${formatLiters(dailyWaterMl)} en ${Math.ceil(dailyWaterMl / servingMl)} tomas de ${servingMl} cc`,
+    `Activando avisos automáticos de agua: ${formatLiters(dailyWaterMl)} en ${Math.ceil(dailyWaterMl / servingMl)} tomas de ${servingMl} cc`,
     `Filtrando ${filteredCount > 0 ? filteredCount : "tus"} ejercicios compatibles con tu hogar sin máquinas`,
   ];
 

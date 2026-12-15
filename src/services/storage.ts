@@ -88,10 +88,6 @@ export function sanitizeProfile(raw: unknown): UserProfile {
       : injuries;
 
   const equipment = sanitizeArray(data.equipment, ALLOWED_EQUIPMENT, defaults.equipment);
-  const normalizedEquipment: EquipmentType[] =
-    equipment.length > 1 && equipment.includes("floor")
-      ? equipment.filter((item) => item !== "floor")
-      : equipment;
 
   const rawSession = Number(data.sessionMinutes);
   const sessionMinutes = (BIOMETRIC_LIMITS.sessionMinutes.allowed as readonly number[]).includes(
@@ -124,7 +120,7 @@ export function sanitizeProfile(raw: unknown): UserProfile {
       defaults.daysPerWeek
     ),
     sessionMinutes,
-    equipment: normalizedEquipment,
+    equipment,
     trainingStyle: pickEnum(data.trainingStyle, ALLOWED_TRAINING_STYLES, defaults.trainingStyle),
     autoFlow: typeof data.autoFlow === "boolean" ? data.autoFlow : defaults.autoFlow,
     voiceEnabled:

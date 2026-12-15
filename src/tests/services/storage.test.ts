@@ -41,7 +41,7 @@ describe("storage persistence and v3 -> v4 migration", () => {
     expect(loaded.onboardingCompleted).toBe(true);
     expect(loaded.profile.age).toBe(34);
     expect(loaded.profile.height).toBe(182);
-    expect(loaded.profile.equipment).toEqual(["chair"]);
+    expect(loaded.profile.equipment).toEqual(["floor", "chair"]);
     expect(loaded.profile.injuries).toEqual(["knees"]);
     expect(loaded.progress.completedSessions).toEqual(["W1-D1"]);
     expect(storage.getItem(STORAGE_KEY_V4)).not.toBeNull();
