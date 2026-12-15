@@ -157,6 +157,26 @@ function CalisFlowApp() {
     [app, toast, weeklyPlan]
   );
 
+  const ensureSystemWaterPushFromGesture = useCallback(() => {
+    if (!app.hydration.settings.notificationsEnabled) return;
+    if (getNotificationPermissionState() !== "default") return;
+    void hydrationReminders.enableNotifications().then((result) => {
+      if (result === "granted") {
+        void sendHydrationActivationNotification({
+          dailyGoalMl: hydrationReminders.summary.dailyGoalMl,
+          servingMl: app.hydration.settings.servingMl,
+          nextTimeLabel: hydrationReminders.summary.nextSlot?.timeLabel,
+        });
+        toast.showToast("Notificaciones automáticas de agua activadas.");
+      }
+    });
+  }, [
+    app.hydration.settings.notificationsEnabled,
+    app.hydration.settings.servingMl,
+    hydrationReminders,
+    toast,
+  ]);
+
   const handleCompleteOnboarding = useCallback(() => {
     const recommendedGoalMl = app.hydration.settings.isCustomGoal
       ? app.hydration.settings.dailyGoalMl
@@ -272,8 +292,11 @@ function CalisFlowApp() {
           app.view !== "onboarding" &&
           app.view !== "analyzing"
         }
+        canRequestSystemPush={hydrationReminders.permission === "default"}
+        onEnableSystemPush={ensureSystemWaterPushFromGesture}
         onMarkTaken={(slot) => {
           app.toggleHydrationSlot(slot.id);
+          ensureSystemWaterPushFromGesture();
           toast.showToast(`¡Bien! Registrados ${slot.amountMl} cc de agua.`);
         }}
         onSnooze={() => {
@@ -358,6 +381,7 @@ function CalisFlowApp() {
               onStartWorkout={handleStartWorkout}
               onMarkNextWater={() => {
                 const marked = app.markNextHydrationDone();
+                ensureSystemWaterPushFromGesture();
                 toast.showToast(
                   marked
                     ? `Registrados ${marked.amountMl} cc de agua (${marked.timeLabel}).`
@@ -430,6 +454,7 @@ function CalisFlowApp() {
               }}
               onMarkNextWater={() => {
                 const marked = app.markNextHydrationDone();
+                ensureSystemWaterPushFromGesture();
                 toast.showToast(
                   marked
                     ? `Registrados ${marked.amountMl} cc de agua (${marked.timeLabel}).`

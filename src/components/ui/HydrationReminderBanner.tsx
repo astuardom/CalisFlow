@@ -1,10 +1,12 @@
-import { Check, Clock, Droplets, X } from "lucide-react";
+import { BellRing, Check, Clock, Droplets, X } from "lucide-react";
 import type { HydrationSlot } from "../../domain/types";
 
 interface HydrationReminderBannerProps {
   slot: HydrationSlot | null;
   remainingMl: number;
   visible: boolean;
+  canRequestSystemPush?: boolean;
+  onEnableSystemPush?: () => void;
   onMarkTaken: (slot: HydrationSlot) => void;
   onSnooze: () => void;
   onDismiss: () => void;
@@ -14,6 +16,8 @@ export function HydrationReminderBanner({
   slot,
   remainingMl,
   visible,
+  canRequestSystemPush = false,
+  onEnableSystemPush,
   onMarkTaken,
   onSnooze,
   onDismiss,
@@ -52,6 +56,16 @@ export function HydrationReminderBanner({
             <Check className="w-4 h-4" aria-hidden="true" />
             <span>Ya tomé {slot.amountMl} cc</span>
           </button>
+          {canRequestSystemPush && onEnableSystemPush && (
+            <button
+              type="button"
+              onClick={onEnableSystemPush}
+              className="min-h-[40px] px-3 rounded-xl bg-volt/15 hover:bg-volt/25 border border-volt/40 text-volt font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Activar push</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onSnooze}

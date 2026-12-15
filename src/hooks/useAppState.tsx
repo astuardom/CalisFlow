@@ -90,6 +90,8 @@ interface AppStateContextValue {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
+const AUTO_HYDRATION_UPGRADE_KEY = "calisflow_auto_hydration_v1";
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [persisted, setPersisted] = useState<PersistedStateV4>(() => loadPersistedState());
   const [view, setViewState] = useState<AppView>(() =>
@@ -99,6 +101,29 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [activeWorkoutDayIdx, setActiveWorkoutDayIdx] = useState(0);
+
+  // One-time upgrade so users who already created a plan before auto-hydration get reminders enabled automatically
+  useEffect(() => {
+    if (!persisted.onboardingCompleted) return;
+    try {
+      if (window.localStorage.getItem(AUTO_HYDRATION_UPGRADE_KEY) === "1") return;
+      window.localStorage.setItem(AUTO_HYDRATION_UPGRADE_KEY, "1");
+    } catch {
+      return;
+    }
+    if (!persisted.hydration.settings.notificationsEnabled) {
+      setPersisted((prev) => ({
+        ...prev,
+        hydration: {
+          ...prev.hydration,
+          settings: {
+            ...prev.hydration.settings,
+            notificationsEnabled: true,
+          },
+        },
+      }));
+    }
+  }, [persisted.hydration.settings.notificationsEnabled, persisted.onboardingCompleted]);
 
   useEffect(() => {
     if (persisted.onboardingCompleted) {
